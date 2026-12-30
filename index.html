@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Veglione in Famiglia: Campobasso, Molise &amp; Porto — Edizione Capodanno 2027</title>
+  <link rel="stylesheet" href="css/tailwind.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <div class="stars-bg" aria-hidden="true"></div>
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <!-- HEADER COMPATTO SU UNA SOLA RIGA (TV 1366x768 & 1920x1080) -->
+    <header class="bg-[#070b1a]/95 backdrop-blur-md border-b border-[#d4a63f]/45 px-3 lg:px-5 py-2 z-40">
+      <div class="max-w-[1520px] mx-auto flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span data-pawn-icon="calice" data-pawn-class="w-7 h-7 lg:w-8 lg:h-8 shrink-0"></span>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base lg:text-lg font-black gold-text leading-tight ellipsis-text">
+              Veglione in Famiglia: Molise &amp; Porto
+            </h1>
+            <p class="text-[11px] text-amber-100/80 font-semibold leading-tight">
+              Capodanno 2027 • 0–27
+            </p>
+          </div>
+        </div>
+
+        <!-- Countdown Live 1° Gennaio 2027 -->
+        <div class="flex items-center gap-2 bg-[#111834] border border-[#d4a63f]/65 px-2.5 py-1 rounded-xl shrink-0">
+          <span data-icon="clock" data-icon-class="w-4 h-4 text-[#f5c869] shrink-0"></span>
+          <div class="leading-tight">
+            <div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">Mezzanotte</div>
+            <div id="countdown-display" class="text-sm font-black text-amber-100 tabular-nums">--:--:--</div>
+          </div>
+        </div>
+
+        <!-- Controlli Header -->
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <button id="btn-fireworks" type="button" class="btn-tv inline-flex items-center gap-1.5 bg-gradient-to-r from-[#f5c869] to-[#d4a63f] text-[#070b1a] font-black text-xs sm:text-sm px-2.5 py-1.5 rounded-xl shadow">
+            <span data-icon="sparkles" data-icon-class="w-4 h-4 shrink-0"></span>
+            <span>Brindisi</span>
+          </button>
+          <button id="btn-teams" type="button" class="btn-tv inline-flex items-center gap-1.5 bg-[#111834] border border-[#f5c869]/65 text-amber-200 font-bold text-xs sm:text-sm px-2.5 py-1.5 rounded-xl">
+            <span data-icon="users" data-icon-class="w-4 h-4 shrink-0"></span>
+            <span>Squadre</span>
+          </button>
+          <button id="btn-move-mode-header" type="button" class="btn-tv inline-flex items-center gap-1.5 bg-[#111834] border border-[#f5c869]/65 text-amber-200 font-bold text-xs sm:text-sm px-2.5 py-1.5 rounded-xl">
+            <span data-icon="hand" data-icon-class="w-4 h-4 shrink-0"></span>
+            <span>Sposta</span>
+          </button>
+          <button id="btn-audio" type="button" class="btn-tv inline-flex items-center gap-1.5 bg-[#111834] border border-[#d4a63f]/50 text-amber-100 font-bold text-xs sm:text-sm px-2.5 py-1.5 rounded-xl">
+            <span data-icon="volume-2" data-icon-class="w-4 h-4 shrink-0"></span>
+            <span>Audio ON</span>
+          </button>
+          <button id="btn-fullscreen" type="button" class="btn-tv inline-flex items-center gap-1.5 bg-[#1e3a8a] border border-blue-400/50 text-white font-bold text-xs sm:text-sm px-2.5 py-1.5 rounded-xl">
+            <span data-icon="maximize-2" data-icon-class="w-4 h-4 shrink-0"></span>
+            <span>TV Full</span>
+          </button>
+          <button id="btn-new-game" type="button" class="btn-tv inline-flex items-center gap-1.5 bg-rose-900/90 border border-rose-400/50 text-rose-100 font-bold text-xs sm:text-sm px-2.5 py-1.5 rounded-xl">
+            <span data-icon="rotate-ccw" data-icon-class="w-4 h-4 shrink-0"></span>
+            <span>Reset</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- AREA TABELLONE ADATTIVA (FILL 100% TRA HEADER E SCOREBOARD) -->
+    <main class="board-stage">
+      <!-- Barra Turno & Dado -->
+      <section class="turn-strip bg-[#111834]/95 border-2 border-[#d4a63f]/55 rounded-2xl px-3.5 py-2 shadow-xl flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <div class="text-[11px] uppercase tracking-wider font-black text-amber-300 leading-none">Turno Attuale</div>
+          <div id="turn-label" class="text-lg sm:text-xl font-black text-white mt-0.5 flex items-center gap-2 min-w-0"></div>
+          <div id="dice-status" class="text-xs sm:text-sm text-amber-100/90 ellipsis-text"></div>
+        </div>
+        <button id="btn-roll" type="button" class="btn-tv inline-flex items-center gap-2 bg-gradient-to-r from-[#f5c869] to-[#d4a63f] text-[#070b1a] font-black text-base sm:text-lg px-5 py-2.5 rounded-2xl shadow-xl shrink-0">
+          <span id="dice-icon-wrap" class="inline-flex"><span data-icon="dices" data-icon-class="w-6 h-6 shrink-0"></span></span>
+          <span id="dice-btn-text">Lancia il Dado</span>
+        </button>
+      </section>
+
+      <!-- Barra Spostamento Libero Pedina -->
+      <div id="move-bar" class="hidden bg-amber-950/90 border-2 border-[#f5c869] rounded-xl px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs sm:text-sm font-bold text-amber-100 flex items-center gap-1.5">
+          <span data-icon="hand" data-icon-class="w-4 h-4 text-[#fef08a] shrink-0"></span>
+          <span><strong>Spostamento Libero:</strong> scegli la pedina e clicca la casella (0–27).</span>
+        </div>
+        <div id="move-pawn-pills" class="flex flex-wrap items-center gap-1.5"></div>
+      </div>
+
+      <!-- TABELLONE SERPENTINO 28 CASELLE (0..27) -->
+      <section class="board-wrapper" aria-label="Tabellone di gioco 0-27">
+        <div id="oca-board" class="oca-grid"></div>
+      </section>
+    </main>
+
+    <!-- BARRA PUNTEGGI NEL FLUSSO FLEX (NON COPRE MAI LA RIGA 4) -->
+    <footer id="scoreboard-footer" class="bg-[#070b1a]/95 backdrop-blur-md border-t border-[#d4a63f]/50 px-3 lg:px-5 py-2 z-40">
+      <div id="scoreboard-grid" class="max-w-[1520px] mx-auto grid grid-cols-2 lg:grid-cols-4 gap-2"></div>
+    </footer>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" role="status" aria-live="polite" class="fixed top-20 left-1/2 -translate-x-1/2 z-[180] pointer-events-none opacity-0 transition-opacity duration-300 bg-[#111834] border-2 border-[#f5c869] text-amber-100 font-black px-5 py-2.5 rounded-2xl shadow-2xl text-sm sm:text-base text-center max-w-[92vw]"></div>
+
+  <!-- MODALE SFIDA -->
+  <div id="challenge-modal" role="dialog" aria-modal="true" aria-label="Sfida" data-backdrop-close="challenge-modal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-[#040712]/88 backdrop-blur-md p-3 sm:p-5">
+    <div class="relative w-full max-w-5xl max-h-[92vh] overflow-y-auto bg-[#111834] border-2 border-[#f5c869] rounded-3xl p-4 sm:p-6 shadow-2xl">
+      <div class="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-[#d4a63f]/35">
+        <button id="challenge-back-top" type="button" class="btn-tv inline-flex items-center gap-1.5 bg-[#070b1a] border border-[#f5c869]/75 text-amber-200 font-black text-sm px-4 py-2 rounded-xl">
+          <span data-icon="arrow-left" data-icon-class="w-4 h-4 shrink-0"></span>
+          <span>Torna al Tabellone</span>
+        </button>
+        <button id="challenge-close" type="button" aria-label="Chiudi sfida" class="btn-tv bg-[#070b1a] border border-[#f5c869]/60 text-amber-200 font-black w-10 h-10 rounded-xl flex items-center justify-center">
+          <span data-icon="x" data-icon-class="w-5 h-5"></span>
+        </button>
+      </div>
+      <div id="challenge-body"></div>
+    </div>
+  </div>
+
+  <!-- OVERLAY ARRIVO 2027 -->
+  <div id="finish-overlay" role="dialog" aria-modal="true" aria-label="Buon 2027" class="fixed inset-0 z-[150] hidden items-center justify-center bg-[#040712]/65 pointer-events-auto">
+    <button id="finish-close" type="button" class="btn-tv fixed top-5 right-5 z-[165] inline-flex items-center gap-1.5 bg-[#070b1a]/85 border border-[#f5c869]/75 text-amber-200 font-bold px-4 py-2 rounded-xl text-sm backdrop-blur-sm">
+      <span>Chiudi</span>
+      <span data-icon="x" data-icon-class="w-4 h-4"></span>
+    </button>
+    <div class="text-center pointer-events-none select-none px-4 relative z-[160]">
+      <div class="text-6xl sm:text-8xl lg:text-9xl font-black gold-text drop-shadow-[0_0_35px_rgba(245,200,105,0.85)] tracking-tight">
+        Buon 2027
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE SQUADRE & PEDINE -->
+  <div id="teams-modal" role="dialog" aria-modal="true" aria-label="Squadre e Pedine" data-backdrop-close="teams-modal" class="fixed inset-0 z-[110] hidden items-center justify-center bg-[#040712]/88 backdrop-blur-md p-4">
+    <div class="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-[#111834] border-2 border-[#f5c869] rounded-3xl p-5 sm:p-6 shadow-2xl">
+      <button id="teams-close" type="button" aria-label="Chiudi squadre" class="btn-tv absolute top-3.5 right-3.5 bg-[#070b1a] border border-[#f5c869]/60 text-amber-200 font-black w-10 h-10 rounded-xl flex items-center justify-center">
+        <span data-icon="x" data-icon-class="w-5 h-5"></span>
+      </button>
+      <h2 class="text-2xl font-black gold-text mb-1 flex items-center gap-2">
+        <span data-icon="users" data-icon-class="w-6 h-6 text-[#f5c869]"></span>
+        <span>Squadre &amp; Pedine</span>
+      </h2>
+      <p class="text-sm text-slate-200 mb-4">Gioca tutti insieme con una sola pedina oppure crea da 2 a 6 squadre con nomi liberi (max 24 caratteri).</p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+        <button id="mode-solo-btn" type="button" class="btn-tv p-3.5 rounded-2xl border-2 text-left">
+          <div class="font-black text-base">Senza Squadre</div>
+          <div class="text-xs opacity-85 mt-0.5">1 pedina unica, nessun tabellone punti.</div>
+        </button>
+        <button id="mode-teams-btn" type="button" class="btn-tv p-3.5 rounded-2xl border-2 text-left">
+          <div class="font-black text-base">A Squadre</div>
+          <div class="text-xs opacity-85 mt-0.5">Da 2 a 6 squadre con nomi e pedine a scelta.</div>
+        </button>
+      </div>
+
+      <div id="solo-pawn-section" class="mb-4 hidden">
+        <div class="text-xs font-black uppercase tracking-wider text-amber-300 mb-2">Pedina di famiglia</div>
+        <div id="solo-pawn-list" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <div id="teams-config-section" class="space-y-3">
+        <div>
+          <div class="text-xs font-black uppercase tracking-wider text-amber-300 mb-2">Numero di squadre</div>
+          <div id="team-count-btns" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div id="dup-pawn-warning" class="hidden items-center gap-2 bg-amber-950/75 border border-amber-400/70 text-amber-100 rounded-xl px-3 py-2 text-xs font-semibold flex"></div>
+        <div>
+          <div class="text-xs font-black uppercase tracking-wider text-amber-300 mb-2">Nomi e pedine</div>
+          <div id="team-rows-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-3 mt-5">
+        <button id="teams-cancel" type="button" class="btn-tv bg-[#070b1a] border border-white/20 text-slate-200 font-bold px-5 py-2.5 rounded-xl text-sm">Chiudi</button>
+        <button id="teams-save" type="button" class="btn-tv bg-gradient-to-r from-[#f5c869] to-[#d4a63f] text-[#070b1a] font-black px-6 py-2.5 rounded-xl text-sm">Salva</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE CONFERMA NUOVA PARTITA -->
+  <div id="confirm-modal" role="dialog" aria-modal="true" aria-label="Conferma nuova partita" data-backdrop-close="confirm-modal" class="fixed inset-0 z-[120] hidden items-center justify-center bg-[#040712]/88 backdrop-blur-md p-4">
+    <div class="w-full max-w-md bg-[#111834] border-2 border-[#f5c869] rounded-3xl p-6 shadow-2xl text-center">
+      <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-rose-900/60 border border-rose-400/60 flex items-center justify-center text-rose-200">
+        <span data-icon="rotate-ccw" data-icon-class="w-6 h-6"></span>
+      </div>
+      <h2 class="text-2xl font-black gold-text mb-2">Nuova Partita?</h2>
+      <p class="text-sm sm:text-base text-slate-200 mb-6">
+        Tutte le pedine torneranno alla casella <strong>0</strong>, le sfide saranno azzerate e i punteggi ripartiranno da <strong>0</strong>.
+      </p>
+      <div class="flex justify-center gap-3">
+        <button id="confirm-cancel" type="button" class="btn-tv bg-[#070b1a] border border-white/25 text-slate-200 font-bold px-5 py-2.5 rounded-xl text-sm">Annulla</button>
+        <button id="confirm-yes" type="button" class="btn-tv bg-rose-700 border border-rose-400 text-white font-black px-6 py-2.5 rounded-xl text-sm">Sì, ricomincia</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX A SCHERMO INTERO -->
+  <div id="lightbox" role="dialog" aria-modal="true" aria-label="Anteprima immagine" data-backdrop-close="lightbox" class="fixed inset-0 z-[170] hidden items-center justify-center bg-[#040712]/94 backdrop-blur-md p-4">
+    <div class="relative w-full max-w-4xl bg-[#111834] border-2 border-[#f5c869] rounded-3xl p-4 sm:p-5 shadow-2xl">
+      <button id="lightbox-close" type="button" aria-label="Chiudi anteprima" class="btn-tv absolute top-3 right-3 z-10 bg-[#070b1a] border border-[#f5c869]/60 text-amber-200 font-black w-10 h-10 rounded-xl flex items-center justify-center">
+        <span data-icon="x" data-icon-class="w-5 h-5"></span>
+      </button>
+      <div id="lightbox-media" class="w-full aspect-[5/3] rounded-2xl overflow-hidden bg-[#070b1a] border border-[#d4a63f]/40 flex items-center justify-center"></div>
+      <div id="lightbox-title" class="text-center text-xl sm:text-2xl font-black gold-text mt-3"></div>
+      <p id="lightbox-caption" class="text-center text-sm sm:text-base text-slate-200 mt-1"></p>
+    </div>
+  </div>
+
+  <!-- SCRIPTS ORDINATI (compatibile 100% offline & doppio click file://) -->
+  <script defer src="js/config.js"></script>
+  <script defer src="js/icons.js"></script>
+  <script defer src="js/data/postcards.js"></script>
+  <script defer src="js/data/tiles.js"></script>
+  <script defer src="js/core/audio.js"></script>
+  <script defer src="js/core/fireworks.js"></script>
+  <script defer src="js/core/state.js"></script>
+  <script defer src="js/games/larino.js"></script>
+  <script defer src="js/games/grapes.js"></script>
+  <script defer src="js/games/lentils.js"></script>
+  <script defer src="js/games/race.js"></script>
+  <script defer src="js/games/hangman.js"></script>
+  <script defer src="js/games/registry.js"></script>
+  <script defer src="js/ui/lightbox.js"></script>
+  <script defer src="js/ui/board.js"></script>
+  <script defer src="js/ui/scoreboard.js"></script>
+  <script defer src="js/ui/teams-modal.js"></script>
+  <script defer src="js/ui/challenge-modal.js"></script>
+  <script defer src="js/ui/controls.js"></script>
+  <script defer src="js/core/keyboard.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
