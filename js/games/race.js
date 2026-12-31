@@ -30,8 +30,6 @@
     pointerActive: false,
     tiltEnabled: false,
     tiltDataReceived: false,
-    tiltZero: 0,
-    tiltRawAngle: 0,
     tiltSteer: 0, /* -1..1 */
     orientHandler: null,
     orientAbsHandler: null,
@@ -48,6 +46,14 @@
 
   function roadCenterAt(worldM) {
     return 320 + Math.sin(worldM * 0.022) * 114 + Math.sin(worldM * 0.009) * 50;
+  }
+
+  function clampTrainX(x, worldM) {
+    var center = roadCenterAt(worldM);
+    var halfInner = ROAD_W / 2 - 28;
+    var minX = Math.max(44, center - halfInner);
+    var maxX = Math.min(LOGICAL_W - 44, center + halfInner);
+    return Math.max(minX, Math.min(maxX, x));
   }
 
   function hasActiveTurnPhones() {
@@ -159,8 +165,6 @@
     sim.pointerActive = false;
     sim.finished = false;
     sim.tiltSteer = 0;
-    sim.tiltZero = 0;
-    sim.tiltRawAngle = 0;
     sim.remoteFrame = null;
     sim.remoteActiveUntil = 0;
     sim.hasLocalInput = false;
@@ -174,10 +178,6 @@
     if (badge) badge.textContent = pct + '% • ' + rem + 'm al 2027';
     var bar = document.getElementById('race-progress-bar');
     if (bar) bar.style.width = pct + '%';
-    var tiltInd = document.getElementById('race-tilt-indicator');
-    if (tiltInd && sim.tiltEnabled) {
-      tiltInd.style.left = (50 + sim.tiltSteer * 44) + '%';
-    }
   }
 
   function drawObstacle(ctx, type, x, y) {
@@ -488,12 +488,12 @@
     sim.prevTrainX += (sim.trainX - sim.prevTrainX) * Math.min(1, dt * 8);
     if (!sim.finished) {
       sim.trainX += steer * STEER_SPEED * dt;
-      sim.trainX = Math.max(44, Math.min(LOGICAL_W - 44, sim.trainX));
+      sim.trainX = clampTrainX(sim.trainX, sim.dist);
 
-      var curRoad = roadCenterAt(sim.dist);
-      var offRoad = Math.abs(sim.trainX - curRoad) > ROAD_W / 2 + 12;
-      var spd = sim.hitTimer > 0 ? HIT_SPEED : (offRoad ? 24 : BASE_SPEED);
+      var spd = sim.hitTimer > 0 ? HIT_SPEED : BASE_SPEED;
       sim.dist = Math.min(TOTAL_DIST, sim.dist + spd * dt);
+      sim.trainX = clampTrainX(sim.trainX, sim.dist);
+      sim.prevTrainX = clampTrainX(sim.prevTrainX, Math.max(0, sim.dist - 9));
       if (sim.hitTimer > 0) sim.hitTimer = Math.max(0, sim.hitTimer - dt);
 
       /* Collisione con panettoni / pandori / regali / brindisi */
@@ -590,25 +590,17 @@
 
   function applyTiltAngle(rawDeg) {
     if (rawDeg === null || rawDeg === undefined || !isFinite(rawDeg)) return;
-    sim.tiltRawAngle = rawDeg;
-    var diff = rawDeg - (sim.tiltZero || 0);
     var adj = 0;
-    if (Math.abs(diff) >= 2.5) {
-      adj = diff - (diff > 0 ? 2.5 : -2.5);
+    if (Math.abs(rawDeg) >= 2.5) {
+      adj = rawDeg - (rawDeg > 0 ? 2.5 : -2.5);
     }
     var target = Math.max(-1, Math.min(1, adj / 20));
     sim.tiltSteer += (target - sim.tiltSteer) * 0.35;
 
     if (!sim.tiltDataReceived) {
       sim.tiltDataReceived = true;
-      var wrap = document.getElementById('race-tilt-bar-wrap');
-      if (wrap) wrap.classList.remove('hidden');
       var btn = document.getElementById('btn-race-tilt');
-      if (btn) {
-        var lbl = btn.querySelector('.race-tilt-btn-label');
-        if (lbl) lbl.textContent = 'Centra';
-        else btn.textContent = 'Centra';
-      }
+      if (btn) btn.classList.add('hidden');
       refreshStatusText();
     }
 
@@ -723,6 +715,8 @@
               DeviceMotionEvent.requestPermission().catch(function () {});
             }
             attachTiltListeners();
+            var unlockBtn = document.getElementById('btn-race-tilt');
+            if (unlockBtn) unlockBtn.classList.add('hidden');
             if (!V.Net || !V.Net.isHost()) claimLocalControl();
             refreshStatusText();
           } else if (statusEl) {
@@ -746,7 +740,7 @@
       if (rect.width <= 0) return;
       if (!claimLocalControl()) return;
       var norm = (clientX - rect.left) / rect.width;
-      sim.trainX = Math.max(44, Math.min(LOGICAL_W - 44, norm * LOGICAL_W));
+      sim.trainX = clampTrainX(norm * LOGICAL_W, sim.dist);
     }
     canvas.addEventListener('pointerdown', function (e) { sim.pointerActive = true; moveToClientX(e.clientX); });
     canvas.addEventListener('pointermove', function (e) { if (sim.pointerActive) moveToClientX(e.clientX); });
@@ -797,6 +791,8 @@
               if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
                 DeviceMotionEvent.requestPermission().catch(function () {});
               }
+              var unlockBtn = document.getElementById('btn-race-tilt');
+              if (unlockBtn) unlockBtn.classList.add('hidden');
               if (sim.running) attachTiltListeners();
               refreshStatusText();
             }
@@ -849,14 +845,12 @@
       sim.rafId = requestAnimationFrame(stepFrame);
     },
     render: function () {
-      var hasMotion = typeof DeviceOrientationEvent !== 'undefined' || typeof DeviceMotionEvent !== 'undefined';
       var isTouchDevice = window.VEGLIONE_PAGE === 'mobile' ||
         (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
-      var showTiltBtn = hasMotion && isTouchDevice;
       var needsIosUnlock = typeof DeviceOrientationEvent !== 'undefined' &&
         typeof DeviceOrientationEvent.requestPermission === 'function' &&
         !tiltPermissionGranted;
-      var tiltBtnLabel = needsIosUnlock ? 'Sblocca Sensore' : 'Centra';
+      var showTiltBtn = isTouchDevice && needsIosUnlock;
       return '<div class="race-root text-center space-y-1.5">'
         + '<div class="race-top-row flex flex-wrap items-center justify-between gap-2">'
         + '<p class="race-prompt-text text-xs sm:text-sm md:text-base font-bold text-amber-100 text-left">Guida il <strong>Trenino di Natale</strong> nelle curve schivando panettoni, pandori, regali e brindisi!</p>'
@@ -869,27 +863,16 @@
         + '<button type="button" id="btn-race-left" class="race-btn-left btn-tv select-none touch-none inline-flex items-center justify-center gap-1 bg-[#070b1a] border-2 border-[#f5c869]/70 text-amber-100 font-black px-5 py-2 rounded-xl text-sm">'
         + V.icon('chevron-left', 'w-5 h-5') + ' <span>Sinistra</span></button>'
         + (showTiltBtn ? '<button type="button" id="btn-race-tilt" class="race-btn-tilt btn-tv inline-flex items-center justify-center gap-1 bg-[#1e3a8a] border border-blue-400/70 text-white font-bold px-3.5 py-2 rounded-xl text-xs">'
-          + V.icon('smartphone', 'w-4 h-4') + ' <span class="race-tilt-btn-label">' + tiltBtnLabel + '</span></button>' : '')
+          + V.icon('smartphone', 'w-4 h-4') + ' <span class="race-tilt-btn-label">Sblocca Sensore</span></button>' : '')
         + '<button type="button" id="btn-race-right" class="race-btn-right btn-tv select-none touch-none inline-flex items-center justify-center gap-1 bg-[#070b1a] border-2 border-[#f5c869]/70 text-amber-100 font-black px-5 py-2 rounded-xl text-sm">'
         + '<span>Destra</span> ' + V.icon('chevron-right', 'w-5 h-5') + '</button>'
         + '</div>'
         + '<div id="race-tilt-status" class="race-status-line text-[11px] text-slate-300">PC: frecce ←/→ o A/D • Smartphone/Tablet: accelerometro automatico, touch o ◀ ▶</div>'
-        + '<div id="race-tilt-bar-wrap" class="hidden max-w-xs mx-auto h-2 rounded-full bg-[#070b1a] border border-blue-400/50 relative overflow-hidden">'
-        + '<div id="race-tilt-indicator" class="w-3 h-3 rounded-full bg-[#fef08a] absolute top-1/2 -translate-y-1/2 -translate-x-1/2" style="left:50%"></div></div>'
         + '</div>';
     },
     onClick: function (el) {
       if (el.id === 'btn-race-tilt') {
-        if (sim.tiltEnabled && sim.tiltDataReceived) {
-          sim.tiltZero = sim.tiltRawAngle;
-          sim.tiltSteer = 0;
-          if (!V.Net || !V.Net.isHost()) claimLocalControl();
-          var statusEl = document.getElementById('race-tilt-status');
-          if (statusEl) statusEl.textContent = 'Centro ricalibrato! Inclina il dispositivo per sterzare';
-          if (V.showToast) V.showToast('Centro ricalibrato!');
-        } else {
-          enableTiltSensor(false);
-        }
+        enableTiltSensor(false);
         return true;
       }
       return false;
