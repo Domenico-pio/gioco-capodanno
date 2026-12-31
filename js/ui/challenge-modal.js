@@ -14,6 +14,14 @@
     V.openCategoryChallenge(sl.category);
   };
 
+  V.syncChallengeModalSize = function (ch) {
+    var isRace = !!(ch && ch.type === 'minigame_race');
+    var modal = document.getElementById('challenge-modal');
+    var card = document.getElementById('challenge-card');
+    if (modal) modal.classList.toggle('race-modal-backdrop', isRace);
+    if (card) card.classList.toggle('race-modal-expanded', isRace);
+  };
+
   V.openCategoryChallenge = function (catId) {
     if (V.Net && V.Net.isConnected()) {
       if (!V.Net.canActLocally()) {
@@ -45,6 +53,8 @@
 
     var game = V.getGameHandler(ch.type);
     if (game && game.init) game.init(ch);
+
+    V.syncChallengeModalSize(ch);
 
     /* Applica accento cromatico di categoria al bordo del modale */
     var card = document.getElementById('challenge-card');
@@ -84,6 +94,7 @@
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     }
+    V.syncChallengeModalSize(null);
     s.activeChallenge = null;
     V.setDefaultStatusMessage();
     if (V.renderTurnPanel) V.renderTurnPanel();
@@ -380,6 +391,7 @@
     if (!body || !ch) return;
 
     var cat = V.CATEGORIES[ch.category] || V.CATEGORIES.quiz_molise;
+    V.syncChallengeModalSize(ch);
     var isSolved = s.modalRevealed || !!s.activeChallengeResolved;
     var locked = !!s.activeChallengeResolved || s.modalRevealed;
 

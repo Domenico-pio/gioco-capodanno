@@ -108,6 +108,7 @@
     var challengeChanged = prevChallengeId !== curChallengeId;
 
     if (s.activeChallenge && chModal) {
+      if (V.syncChallengeModalSize) V.syncChallengeModalSize(s.activeChallenge);
       if (challengeChanged) {
         s.focusedOptionIdx = 0;
         var card = document.getElementById('challenge-card');
@@ -140,10 +141,12 @@
     } else if (chModal && !chModal.classList.contains('hidden')) {
       if (V.Games && V.Games.minigame_lentils && V.Games.minigame_lentils.stop) V.Games.minigame_lentils.stop();
       if (V.Games && V.Games.minigame_race && V.Games.minigame_race.stop) V.Games.minigame_race.stop();
+      if (V.syncChallengeModalSize) V.syncChallengeModalSize(null);
       chModal.classList.add('hidden');
       chModal.classList.remove('flex');
       V.renderAll();
     } else {
+      if (V.syncChallengeModalSize) V.syncChallengeModalSize(null);
       V.renderAll();
     }
 

@@ -312,6 +312,12 @@
       if (!myTeamValid()) screen = 'lobby';
       else if (screen !== 'lobby') screen = 'game';
 
+      var shell = document.querySelector ? document.querySelector('.mobile-shell') : null;
+      if (shell && shell.classList) {
+        var isRaceScreen = screen === 'game' && !!(V.state.activeChallenge && V.state.activeChallenge.type === 'minigame_race');
+        shell.classList.toggle('race-mobile-expanded', isRaceScreen);
+      }
+
       var curId = V.state.activeChallenge ? V.state.activeChallenge.instanceId : null;
       var changed = curId !== lastChallengeInstanceId;
 
@@ -384,12 +390,19 @@
         return;
       }
       if (el.id === 'm-btn-spin') { V.Net.send('spin_wheel'); return; }
-      if (el.id === 'm-btn-open-slice') { V.Net.send('open_selected_slice'); return; }
+      if (el.id === 'm-btn-open-slice') {
+        if (V.Games && V.Games.minigame_race && V.Games.minigame_race.primeTiltFromGesture) {
+          V.Games.minigame_race.primeTiltFromGesture();
+        }
+        V.Net.send('open_selected_slice');
+        return;
+      }
       if (el.id === 'm-btn-close-ch') { V.Net.send('close_challenge'); return; }
       if (el.id === 'ch-replay') {
         if (V.state.activeChallenge && V.state.activeChallenge.type === 'minigame_lentils') {
           V.Games.minigame_lentils.replay();
         } else if (V.state.activeChallenge && V.state.activeChallenge.type === 'minigame_race') {
+          if (V.Games.minigame_race.primeTiltFromGesture) V.Games.minigame_race.primeTiltFromGesture();
           V.Games.minigame_race.replay();
         } else {
           V.Net.send('minigame_replay');

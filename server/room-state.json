@@ -2,17 +2,24 @@
   "mode": "solo",
   "teamCount": 4,
   "targetScore": 0,
-  "currentTurn": 2,
+  "currentTurn": 0,
   "soloPawn": "calice",
-  "soloScore": 3,
-  "roundsPlayed": 9,
-  "wheelAngle": 0,
+  "soloScore": 4,
+  "roundsPlayed": 5,
+  "wheelAngle": 2132.7870598716318,
   "bonusMultiplier": 1,
   "jollyChooseCategory": false,
   "usedPoolIds": {
     "minigame": [
       "mg_lentils",
       "mg_race"
+    ],
+    "quiz_molise": [
+      "qm_10",
+      "qm_03"
+    ],
+    "foto_storica": [
+      "fs_02"
     ]
   },
   "celebratedWinners": {},
@@ -21,25 +28,25 @@
       "id": 0,
       "name": "",
       "icon": "calice",
-      "score": 2
+      "score": 0
     },
     {
       "id": 1,
       "name": "",
       "icon": "fuochi",
-      "score": 2
+      "score": 0
     },
     {
       "id": 2,
       "name": "",
       "icon": "stella",
-      "score": 1
+      "score": 0
     },
     {
       "id": 3,
       "name": "",
       "icon": "campana",
-      "score": 1
+      "score": 0
     },
     {
       "id": 4,

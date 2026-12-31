@@ -2,14 +2,16 @@
 (function (V) {
   'use strict';
 
-  var LOGICAL_W = 600;
-  var LOGICAL_H = 340;
-  var ROAD_W = 240;
-  var TRAIN_Y = 258;
+  var LOGICAL_W = 640;
+  var LOGICAL_H = 420;
+  var ROAD_W = 260;
+  var TRAIN_Y = 324;
   var TOTAL_DIST = 1000; /* ~26-28 secondi a 38 m/s */
   var BASE_SPEED = 38;
   var HIT_SPEED = 14;
   var STEER_SPEED = 290;
+
+  var tiltPermissionGranted = false;
 
   var sim = {
     canvas: null,
@@ -17,8 +19,8 @@
     rafId: null,
     lastTs: 0,
     dist: 0,
-    trainX: 300,
-    prevTrainX: 300,
+    trainX: 320,
+    prevTrainX: 320,
     hitTimer: 0,
     hitsCount: 0,
     obstacles: [],
@@ -27,19 +29,78 @@
     keys: { left: false, right: false },
     pointerActive: false,
     tiltEnabled: false,
-    tiltZero: null,
+    tiltDataReceived: false,
+    tiltZero: 0,
+    tiltRawAngle: 0,
     tiltSteer: 0, /* -1..1 */
     orientHandler: null,
+    orientAbsHandler: null,
     motionHandler: null,
+    tiltFallbackTimer: null,
     running: false,
     finished: false,
+    localControl: true,
+    hasLocalInput: false,
     remoteActiveUntil: 0,
     remoteFrame: null,
     lastNetSendAt: 0
   };
 
   function roadCenterAt(worldM) {
-    return 300 + Math.sin(worldM * 0.022) * 110 + Math.sin(worldM * 0.009) * 48;
+    return 320 + Math.sin(worldM * 0.022) * 114 + Math.sin(worldM * 0.009) * 50;
+  }
+
+  function hasActiveTurnPhones() {
+    if (!V.Net || !V.Net.getMeta) return false;
+    var meta = V.Net.getMeta();
+    if (!meta) return false;
+    if (V.state && V.state.mode === 'solo') return (meta.totalPhones || 0) > 0;
+    var turn = V.state ? V.state.currentTurn : 0;
+    return !!(meta.teamCounts && (meta.teamCounts[turn] || 0) > 0);
+  }
+
+  function computeDefaultLocalControl() {
+    if (!V.Net || !V.Net.isConnected()) return true;
+    if (!V.Net.canActLocally()) return false;
+    if (V.Net.isHost() && hasActiveTurnPhones()) return false;
+    return true;
+  }
+
+  function refreshStatusText() {
+    var statusEl = document.getElementById('race-tilt-status');
+    if (!statusEl) return;
+    if (V.Net && V.Net.isConnected() && V.Net.isHost() && !sim.localControl) {
+      var who = (V.getCurrentActorLabel && V.getCurrentActorLabel()) || 'squadra di turno';
+      statusEl.textContent = 'In diretta dallo smartphone di ' + who + ' • Premi ←/→ sul PC per prendere il controllo';
+      return;
+    }
+    if (V.Net && V.Net.isConnected() && !V.Net.canActLocally()) {
+      var actor = (V.getCurrentActorLabel && V.getCurrentActorLabel()) || 'squadra di turno';
+      statusEl.textContent = 'Spettatore live • Sta guidando ' + actor;
+      return;
+    }
+    if (sim.tiltDataReceived) {
+      statusEl.textContent = 'Accelerometro attivo! Inclina il dispositivo • Oppure usa ◀ ▶ o trascina';
+      return;
+    }
+    var needsIosUnlock = typeof DeviceOrientationEvent !== 'undefined' &&
+      typeof DeviceOrientationEvent.requestPermission === 'function' &&
+      !tiltPermissionGranted;
+    if (needsIosUnlock && window.VEGLIONE_PAGE === 'mobile') {
+      statusEl.textContent = 'Su iPhone/iPad tocca "Sblocca Sensore" oppure usa ◀ ▶ o trascina';
+      return;
+    }
+    statusEl.textContent = 'PC: frecce ←/→ o A/D • Smartphone/Tablet: accelerometro automatico, touch o ◀ ▶';
+  }
+
+  function claimLocalControl() {
+    if (V.Net && V.Net.isConnected() && !V.Net.canActLocally()) return false;
+    var wasSpectator = !sim.localControl;
+    sim.localControl = true;
+    sim.hasLocalInput = true;
+    sim.remoteActiveUntil = 0;
+    if (wasSpectator) refreshStatusText();
+    return true;
   }
 
   function shuffleTypes(arr) {
@@ -55,7 +116,7 @@
 
   function generateObstacles() {
     var baseTypes = ['panettone', 'pandoro', 'regalo', 'brindisi'];
-    var lanes = [-64, 0, 64];
+    var lanes = [-72, 0, 72];
     var bag = [];
     var prevLane = -1;
     var list = [];
@@ -71,8 +132,8 @@
       prevLane = laneIdx;
       var center = roadCenterAt(m);
       var laneOffset = lanes[laneIdx] + (Math.random() - 0.5) * 18;
-      var minX = Math.max(55, center - ROAD_W / 2 + 28);
-      var maxX = Math.min(LOGICAL_W - 55, center + ROAD_W / 2 - 28);
+      var minX = Math.max(58, center - ROAD_W / 2 + 28);
+      var maxX = Math.min(LOGICAL_W - 58, center + ROAD_W / 2 - 28);
       list.push({
         m: m,
         x: Math.max(minX, Math.min(maxX, center + laneOffset)),
@@ -98,6 +159,12 @@
     sim.pointerActive = false;
     sim.finished = false;
     sim.tiltSteer = 0;
+    sim.tiltZero = 0;
+    sim.tiltRawAngle = 0;
+    sim.remoteFrame = null;
+    sim.remoteActiveUntil = 0;
+    sim.hasLocalInput = false;
+    sim.localControl = computeDefaultLocalControl();
   }
 
   function updateHUD() {
@@ -385,11 +452,11 @@
 
     if (sim.finished) {
       ctx.fillStyle = 'rgba(7,11,26,0.74)';
-      ctx.fillRect(0, 118, LOGICAL_W, 82);
+      ctx.fillRect(0, LOGICAL_H / 2 - 44, LOGICAL_W, 88);
       ctx.fillStyle = '#fef08a';
-      ctx.font = '900 30px "Segoe UI", system-ui, sans-serif';
+      ctx.font = '900 32px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Arrivo al 2027!', LOGICAL_W / 2, 168);
+      ctx.fillText('Arrivo al 2027!', LOGICAL_W / 2, LOGICAL_H / 2 + 10);
     }
   }
 
@@ -399,20 +466,16 @@
     var dt = Math.min(0.05, (ts - sim.lastTs) / 1000);
     sim.lastTs = ts;
 
-    /* Modalità spettatore remota: renderizza snapshot del telefono di turno */
-    if (Date.now() < sim.remoteActiveUntil && sim.remoteFrame) {
-      sim.dist = sim.remoteFrame.dist || 0;
-      sim.prevTrainX = sim.trainX;
-      sim.trainX = sim.remoteFrame.trainX || 300;
-      sim.hitTimer = sim.remoteFrame.hitFlash ? 0.2 : 0;
-      sim.finished = !!sim.remoteFrame.finished;
+    /* Modalità spettatore remota: renderizza snapshot del pilota senza inviare nulla */
+    if (!sim.localControl || (Date.now() < sim.remoteActiveUntil && sim.remoteFrame)) {
+      if (Date.now() < sim.remoteActiveUntil && sim.remoteFrame) {
+        sim.dist = sim.remoteFrame.dist || 0;
+        sim.prevTrainX = sim.trainX;
+        sim.trainX = sim.remoteFrame.trainX || (LOGICAL_W / 2);
+        sim.hitTimer = sim.remoteFrame.hitFlash ? 0.2 : 0;
+        sim.finished = !!sim.remoteFrame.finished;
+      }
       updateHUD();
-      drawScene(sim.ctx);
-      sim.rafId = requestAnimationFrame(stepFrame);
-      return;
-    }
-
-    if (V.Net && V.Net.isConnected() && !V.Net.canActLocally()) {
       drawScene(sim.ctx);
       sim.rafId = requestAnimationFrame(stepFrame);
       return;
@@ -425,7 +488,7 @@
     sim.prevTrainX += (sim.trainX - sim.prevTrainX) * Math.min(1, dt * 8);
     if (!sim.finished) {
       sim.trainX += steer * STEER_SPEED * dt;
-      sim.trainX = Math.max(40, Math.min(LOGICAL_W - 40, sim.trainX));
+      sim.trainX = Math.max(44, Math.min(LOGICAL_W - 44, sim.trainX));
 
       var curRoad = roadCenterAt(sim.dist);
       var offRoad = Math.abs(sim.trainX - curRoad) > ROAD_W / 2 + 12;
@@ -491,13 +554,13 @@
     }
     sim.sparks = liveSparks;
 
-    /* Streaming live verso TV (~16fps) */
-    if (V.Net && V.Net.isConnected() && (ts - sim.lastNetSendAt) >= 60) {
+    /* Streaming live verso TV (~22fps), solo dal pilota locale */
+    if (sim.localControl && V.Net && V.Net.isConnected() && (ts - sim.lastNetSendAt) >= 45) {
       sim.lastNetSendAt = ts;
       var visibleObs = [];
       for (var j = 0; j < sim.obstacles.length; j++) {
         var o = sim.obstacles[j];
-        if (!o.hit && o.m >= sim.dist - 20 && o.m <= sim.dist + 85) {
+        if (!o.hit && o.m >= sim.dist - 22 && o.m <= sim.dist + 95) {
           visibleObs.push({ m: Math.round(o.m), x: Math.round(o.x), type: o.type });
         }
       }
@@ -515,59 +578,164 @@
     sim.rafId = requestAnimationFrame(stepFrame);
   }
 
+  function getScreenOrientationAngle() {
+    if (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number') {
+      return window.screen.orientation.angle;
+    }
+    if (typeof window.orientation === 'number') {
+      return window.orientation;
+    }
+    return 0;
+  }
+
+  function applyTiltAngle(rawDeg) {
+    if (rawDeg === null || rawDeg === undefined || !isFinite(rawDeg)) return;
+    sim.tiltRawAngle = rawDeg;
+    var diff = rawDeg - (sim.tiltZero || 0);
+    var adj = 0;
+    if (Math.abs(diff) >= 2.5) {
+      adj = diff - (diff > 0 ? 2.5 : -2.5);
+    }
+    var target = Math.max(-1, Math.min(1, adj / 20));
+    sim.tiltSteer += (target - sim.tiltSteer) * 0.35;
+
+    if (!sim.tiltDataReceived) {
+      sim.tiltDataReceived = true;
+      var wrap = document.getElementById('race-tilt-bar-wrap');
+      if (wrap) wrap.classList.remove('hidden');
+      var btn = document.getElementById('btn-race-tilt');
+      if (btn) {
+        var lbl = btn.querySelector('.race-tilt-btn-label');
+        if (lbl) lbl.textContent = 'Centra';
+        else btn.textContent = 'Centra';
+      }
+      refreshStatusText();
+    }
+
+    /* Inclinare realmente il telefono prende automaticamente il controllo senza cliccare il trenino */
+    if (Math.abs(sim.tiltSteer) > 0.08 && !sim.localControl) {
+      claimLocalControl();
+    }
+  }
+
   function removeTiltListeners() {
+    if (sim.tiltFallbackTimer) {
+      clearTimeout(sim.tiltFallbackTimer);
+      sim.tiltFallbackTimer = null;
+    }
     if (sim.orientHandler) {
       window.removeEventListener('deviceorientation', sim.orientHandler);
       sim.orientHandler = null;
+    }
+    if (sim.orientAbsHandler) {
+      window.removeEventListener('deviceorientationabsolute', sim.orientAbsHandler);
+      sim.orientAbsHandler = null;
     }
     if (sim.motionHandler) {
       window.removeEventListener('devicemotion', sim.motionHandler);
       sim.motionHandler = null;
     }
     sim.tiltEnabled = false;
-    sim.tiltZero = null;
+    sim.tiltDataReceived = false;
     sim.tiltSteer = 0;
   }
 
-  function enableTiltSensor() {
-    var statusEl = document.getElementById('race-tilt-status');
-    function attach() {
-      removeTiltListeners();
-      var gotOrientation = false;
-      sim.orientHandler = function (e) {
-        if (e.gamma === null || e.gamma === undefined) return;
-        gotOrientation = true;
-        var raw = (window.innerWidth > window.innerHeight && e.beta !== null) ? e.beta : e.gamma;
-        if (sim.tiltZero === null) sim.tiltZero = raw;
-        var diff = raw - sim.tiltZero;
-        sim.tiltSteer = Math.max(-1, Math.min(1, diff / 22));
-      };
-      sim.motionHandler = function (e) {
-        if (gotOrientation) return;
-        var acc = e.accelerationIncludingGravity;
-        if (!acc || acc.x === null) return;
-        sim.tiltSteer = Math.max(-1, Math.min(1, -acc.x / 5.5));
-      };
-      window.addEventListener('deviceorientation', sim.orientHandler);
-      window.addEventListener('devicemotion', sim.motionHandler);
-      sim.tiltEnabled = true;
-      var wrap = document.getElementById('race-tilt-bar-wrap');
-      if (wrap) wrap.classList.remove('hidden');
-      if (statusEl) statusEl.textContent = 'Accelerometro attivo! Inclina il dispositivo';
+  function attachTiltListeners() {
+    removeTiltListeners();
+    var gotOrientation = false;
+    var allowMotionFallback = false;
+
+    function handleOrientation(e) {
+      var angle = getScreenOrientationAngle();
+      var raw = null;
+      if (angle === 90) {
+        raw = e.beta;
+      } else if (angle === 270 || angle === -90) {
+        raw = (e.beta === null || e.beta === undefined) ? null : -e.beta;
+      } else if (angle === 180) {
+        raw = (e.gamma === null || e.gamma === undefined) ? null : -e.gamma;
+      } else {
+        raw = e.gamma;
+      }
+      if (raw === null || raw === undefined || !isFinite(raw)) return;
+      gotOrientation = true;
+      if (sim.tiltFallbackTimer) {
+        clearTimeout(sim.tiltFallbackTimer);
+        sim.tiltFallbackTimer = null;
+      }
+      applyTiltAngle(raw);
     }
 
-    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    sim.orientHandler = handleOrientation;
+    sim.orientAbsHandler = function (e) {
+      if (gotOrientation) return;
+      handleOrientation(e);
+    };
+    sim.motionHandler = function (e) {
+      if (gotOrientation || !allowMotionFallback) return;
+      var acc = e.accelerationIncludingGravity;
+      if (!acc) return;
+      var angle = getScreenOrientationAngle();
+      var raw = null;
+      if (angle === 90) {
+        if (acc.y !== null && acc.y !== undefined && isFinite(acc.y)) raw = (acc.y / 5.5) * 20;
+      } else if (angle === 270 || angle === -90) {
+        if (acc.y !== null && acc.y !== undefined && isFinite(acc.y)) raw = (-acc.y / 5.5) * 20;
+      } else if (angle === 180) {
+        if (acc.x !== null && acc.x !== undefined && isFinite(acc.x)) raw = (acc.x / 5.5) * 20;
+      } else {
+        if (acc.x !== null && acc.x !== undefined && isFinite(acc.x)) raw = (-acc.x / 5.5) * 20;
+      }
+      if (raw !== null) applyTiltAngle(raw);
+    };
+
+    window.addEventListener('deviceorientation', sim.orientHandler);
+    window.addEventListener('deviceorientationabsolute', sim.orientAbsHandler);
+    window.addEventListener('devicemotion', sim.motionHandler);
+    sim.tiltEnabled = true;
+
+    sim.tiltFallbackTimer = setTimeout(function () {
+      sim.tiltFallbackTimer = null;
+      if (!gotOrientation) allowMotionFallback = true;
+    }, 400);
+  }
+
+  function enableTiltSensor(isAuto) {
+    var statusEl = document.getElementById('race-tilt-status');
+    var needsPerm = typeof DeviceOrientationEvent !== 'undefined' &&
+      typeof DeviceOrientationEvent.requestPermission === 'function';
+
+    if (needsPerm) {
+      if (tiltPermissionGranted) {
+        attachTiltListeners();
+        refreshStatusText();
+        return;
+      }
+      if (isAuto) {
+        refreshStatusText();
+        return;
+      }
       DeviceOrientationEvent.requestPermission()
         .then(function (res) {
-          if (res === 'granted') attach();
-          else if (statusEl) statusEl.textContent = 'Permesso negato: usa i pulsanti ◀ ▶ o il touch';
+          if (res === 'granted') {
+            tiltPermissionGranted = true;
+            if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+              DeviceMotionEvent.requestPermission().catch(function () {});
+            }
+            attachTiltListeners();
+            if (!V.Net || !V.Net.isHost()) claimLocalControl();
+            refreshStatusText();
+          } else if (statusEl) {
+            statusEl.textContent = 'Permesso negato: usa i pulsanti ◀ ▶ o il touch';
+          }
         })
         .catch(function () {
           if (statusEl) statusEl.textContent = 'Sensore bloccato su HTTP: usa ◀ ▶ o trascina sul canvas';
         });
     } else if (typeof DeviceOrientationEvent !== 'undefined' || typeof DeviceMotionEvent !== 'undefined') {
-      attach();
-    } else if (statusEl) {
+      attachTiltListeners();
+      refreshStatusText();
+    } else if (statusEl && !isAuto) {
       statusEl.textContent = 'Sensore non disponibile su questo dispositivo: usa ◀ ▶';
     }
   }
@@ -576,10 +744,9 @@
     function moveToClientX(clientX) {
       var rect = canvas.getBoundingClientRect();
       if (rect.width <= 0) return;
-      if (V.Net && V.Net.isConnected() && !V.Net.canActLocally()) return;
-      sim.remoteActiveUntil = 0;
+      if (!claimLocalControl()) return;
       var norm = (clientX - rect.left) / rect.width;
-      sim.trainX = Math.max(40, Math.min(LOGICAL_W - 40, norm * LOGICAL_W));
+      sim.trainX = Math.max(44, Math.min(LOGICAL_W - 44, norm * LOGICAL_W));
     }
     canvas.addEventListener('pointerdown', function (e) { sim.pointerActive = true; moveToClientX(e.clientX); });
     canvas.addEventListener('pointermove', function (e) { if (sim.pointerActive) moveToClientX(e.clientX); });
@@ -589,7 +756,11 @@
     function bindHold(id, side) {
       var btn = document.getElementById(id);
       if (!btn) return;
-      btn.addEventListener('pointerdown', function () { sim.remoteActiveUntil = 0; sim.keys[side] = true; });
+      btn.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        if (!claimLocalControl()) return;
+        sim.keys[side] = true;
+      });
       btn.addEventListener('pointerup', function () { sim.keys[side] = false; });
       btn.addEventListener('pointerleave', function () { sim.keys[side] = false; });
       btn.addEventListener('pointercancel', function () { sim.keys[side] = false; });
@@ -615,16 +786,36 @@
       V.state.raceMeters = 0;
       V.state.raceReplay = false;
     },
+    primeTiltFromGesture: function () {
+      if (typeof DeviceOrientationEvent !== 'undefined' &&
+          typeof DeviceOrientationEvent.requestPermission === 'function' &&
+          !tiltPermissionGranted) {
+        DeviceOrientationEvent.requestPermission()
+          .then(function (res) {
+            if (res === 'granted') {
+              tiltPermissionGranted = true;
+              if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+                DeviceMotionEvent.requestPermission().catch(function () {});
+              }
+              if (sim.running) attachTiltListeners();
+              refreshStatusText();
+            }
+          })
+          .catch(function () {});
+      }
+    },
     applyRemoteFrame: function (frame) {
       sim.remoteFrame = frame;
       sim.remoteActiveUntil = Date.now() + 1400;
       sim.dist = frame.dist || 0;
+      if (!sim.hasLocalInput) {
+        sim.localControl = false;
+      }
     },
     replay: function () {
       if (V.Net && V.Net.isConnected()) V.Net.send('minigame_replay');
       this.stop();
       resetSim();
-      sim.remoteActiveUntil = 0;
       V.state.raceReplay = true;
       V.sfx.click();
       if (window.VEGLIONE_PAGE === 'mobile' && V.Mobile && V.Mobile.render) V.Mobile.render();
@@ -636,6 +827,9 @@
       if (!Array.isArray(sim.obstacles) || sim.obstacles.length === 0) {
         resetSim();
       }
+      if (!sim.hasLocalInput) {
+        sim.localControl = computeDefaultLocalControl();
+      }
       var dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
       canvas.width = LOGICAL_W * dpr;
       canvas.height = LOGICAL_H * dpr;
@@ -644,6 +838,11 @@
       sim.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       bindControls(canvas);
+      if (!V.Net || !V.Net.isConnected() || V.Net.canActLocally()) {
+        enableTiltSensor(true);
+      }
+      refreshStatusText();
+
       sim.running = true;
       sim.lastTs = 0;
       if (sim.rafId) cancelAnimationFrame(sim.rafId);
@@ -651,33 +850,63 @@
     },
     render: function () {
       var hasMotion = typeof DeviceOrientationEvent !== 'undefined' || typeof DeviceMotionEvent !== 'undefined';
-      return '<div class="text-center space-y-2">'
-        + '<div class="flex flex-wrap items-center justify-between gap-2">'
-        + '<p class="text-sm sm:text-base font-bold text-amber-100 text-left">Guida il <strong>Trenino di Natale</strong> nelle curve schivando panettoni, pandori, regali e brindisi!</p>'
+      var isTouchDevice = window.VEGLIONE_PAGE === 'mobile' ||
+        (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
+      var showTiltBtn = hasMotion && isTouchDevice;
+      var needsIosUnlock = typeof DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission === 'function' &&
+        !tiltPermissionGranted;
+      var tiltBtnLabel = needsIosUnlock ? 'Sblocca Sensore' : 'Centra';
+      return '<div class="race-root text-center space-y-1.5">'
+        + '<div class="race-top-row flex flex-wrap items-center justify-between gap-2">'
+        + '<p class="race-prompt-text text-xs sm:text-sm md:text-base font-bold text-amber-100 text-left">Guida il <strong>Trenino di Natale</strong> nelle curve schivando panettoni, pandori, regali e brindisi!</p>'
         + '<span id="race-counter-badge" class="inline-flex items-center px-3 py-1 rounded-full bg-[#070b1a] border border-[#f5c869] text-[#fef08a] font-black text-xs sm:text-sm shrink-0">0% • ' + TOTAL_DIST + 'm al 2027</span></div>'
-        + '<div class="w-full h-2 rounded-full bg-[#070b1a] overflow-hidden border border-[#d4a63f]/40">'
+        + '<div class="race-progress-track w-full h-2 rounded-full bg-[#070b1a] overflow-hidden border border-[#d4a63f]/40">'
         + '<div id="race-progress-bar" class="h-full bg-gradient-to-r from-[#d4a63f] to-[#fef08a]" style="width:0%"></div></div>'
-        + '<div class="w-full max-w-2xl mx-auto rounded-2xl overflow-hidden border-2 border-[#f5c869] shadow-2xl bg-[#09122e]">'
-        + '<canvas id="race-canvas" class="w-full aspect-[600/340] block touch-none cursor-ew-resize"></canvas></div>'
-        + '<div class="flex flex-wrap items-center justify-center gap-2">'
-        + '<button type="button" id="btn-race-left" class="btn-tv inline-flex items-center gap-1 bg-[#070b1a] border-2 border-[#f5c869]/70 text-amber-100 font-black px-5 py-2 rounded-xl text-sm">'
-        + V.icon('chevron-left', 'w-5 h-5') + ' Sinistra</button>'
-        + (hasMotion ? '<button type="button" id="btn-race-tilt" class="btn-tv inline-flex items-center gap-1 bg-[#1e3a8a] border border-blue-400/70 text-white font-bold px-3.5 py-2 rounded-xl text-xs">'
-          + V.icon('smartphone', 'w-4 h-4') + ' Attiva Accelerometro</button>' : '')
-        + '<button type="button" id="btn-race-right" class="btn-tv inline-flex items-center gap-1 bg-[#070b1a] border-2 border-[#f5c869]/70 text-amber-100 font-black px-5 py-2 rounded-xl text-sm">'
-        + 'Destra ' + V.icon('chevron-right', 'w-5 h-5') + '</button></div>'
-        + '<div id="race-tilt-status" class="text-[11px] text-slate-300">PC: frecce ←/→ o A/D • Smartphone/Tablet: accelerometro, touch o pulsanti ◀ ▶</div>'
+        + '<div class="race-stage-grid">'
+        + '<div class="race-canvas-wrap mx-auto rounded-2xl overflow-hidden border-2 border-[#f5c869] shadow-2xl bg-[#09122e]">'
+        + '<canvas id="race-canvas" class="w-full aspect-[640/420] block touch-none cursor-ew-resize"></canvas></div>'
+        + '<button type="button" id="btn-race-left" class="race-btn-left btn-tv select-none touch-none inline-flex items-center justify-center gap-1 bg-[#070b1a] border-2 border-[#f5c869]/70 text-amber-100 font-black px-5 py-2 rounded-xl text-sm">'
+        + V.icon('chevron-left', 'w-5 h-5') + ' <span>Sinistra</span></button>'
+        + (showTiltBtn ? '<button type="button" id="btn-race-tilt" class="race-btn-tilt btn-tv inline-flex items-center justify-center gap-1 bg-[#1e3a8a] border border-blue-400/70 text-white font-bold px-3.5 py-2 rounded-xl text-xs">'
+          + V.icon('smartphone', 'w-4 h-4') + ' <span class="race-tilt-btn-label">' + tiltBtnLabel + '</span></button>' : '')
+        + '<button type="button" id="btn-race-right" class="race-btn-right btn-tv select-none touch-none inline-flex items-center justify-center gap-1 bg-[#070b1a] border-2 border-[#f5c869]/70 text-amber-100 font-black px-5 py-2 rounded-xl text-sm">'
+        + '<span>Destra</span> ' + V.icon('chevron-right', 'w-5 h-5') + '</button>'
+        + '</div>'
+        + '<div id="race-tilt-status" class="race-status-line text-[11px] text-slate-300">PC: frecce ←/→ o A/D • Smartphone/Tablet: accelerometro automatico, touch o ◀ ▶</div>'
         + '<div id="race-tilt-bar-wrap" class="hidden max-w-xs mx-auto h-2 rounded-full bg-[#070b1a] border border-blue-400/50 relative overflow-hidden">'
         + '<div id="race-tilt-indicator" class="w-3 h-3 rounded-full bg-[#fef08a] absolute top-1/2 -translate-y-1/2 -translate-x-1/2" style="left:50%"></div></div>'
         + '</div>';
     },
     onClick: function (el) {
-      if (el.id === 'btn-race-tilt') { enableTiltSensor(); return true; }
+      if (el.id === 'btn-race-tilt') {
+        if (sim.tiltEnabled && sim.tiltDataReceived) {
+          sim.tiltZero = sim.tiltRawAngle;
+          sim.tiltSteer = 0;
+          if (!V.Net || !V.Net.isHost()) claimLocalControl();
+          var statusEl = document.getElementById('race-tilt-status');
+          if (statusEl) statusEl.textContent = 'Centro ricalibrato! Inclina il dispositivo per sterzare';
+          if (V.showToast) V.showToast('Centro ricalibrato!');
+        } else {
+          enableTiltSensor(false);
+        }
+        return true;
+      }
       return false;
     },
     onKey: function (e) {
-      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); sim.keys.left = true; return true; }
-      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); sim.keys.right = true; return true; }
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        e.preventDefault();
+        if (!claimLocalControl()) return true;
+        sim.keys.left = true;
+        return true;
+      }
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        if (!claimLocalControl()) return true;
+        sim.keys.right = true;
+        return true;
+      }
       return false;
     },
     onKeyUp: function (e) {
