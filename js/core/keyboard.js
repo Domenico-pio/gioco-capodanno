@@ -10,8 +10,11 @@
   V.initKeyboard = function () {
     document.addEventListener('keyup', function (e) {
       var ch = V.state.activeChallenge;
-      if (ch && ch.type === 'minigame_lentils' && V.Games.minigame_lentils.onKeyUp) {
+      if (!ch) return;
+      if (ch.type === 'minigame_lentils' && V.Games.minigame_lentils.onKeyUp) {
         V.Games.minigame_lentils.onKeyUp(e);
+      } else if (ch.type === 'minigame_race' && V.Games.minigame_race.onKeyUp) {
+        V.Games.minigame_race.onKeyUp(e);
       }
     });
 
@@ -19,7 +22,12 @@
       /* 1. ESC gerarchico in ordine esatto di z-index visivo */
       if (e.key === 'Escape') {
         if (isVisible('lightbox')) { V.closeLightbox(); return; }
-        if (isVisible('finish-overlay')) { V.closeFinishCelebration(); return; }
+        if (isVisible('finish-overlay')) {
+          if (V.Net && V.Net.isConnected() && V.Net.isHost()) V.Net.send('close_finish');
+          V.closeFinishCelebration();
+          return;
+        }
+        if (isVisible('connect-modal') && V.closeConnectModal) { V.closeConnectModal(); return; }
         if (isVisible('confirm-modal')) {
           var cf = document.getElementById('confirm-modal');
           if (cf) { cf.classList.add('hidden'); cf.classList.remove('flex'); }
@@ -37,6 +45,7 @@
 
       /* 3. Blocca tutto dietro modali superiori */
       if (isVisible('lightbox')) return;
+      if (isVisible('connect-modal')) return;
       if (isVisible('confirm-modal')) return;
       if (isVisible('finish-overlay')) return;
       if (isVisible('teams-modal')) return;

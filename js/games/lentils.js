@@ -22,7 +22,10 @@
     keys: { left: false, right: false },
     pointerActive: false,
     running: false,
-    finished: false
+    finished: false,
+    remoteActiveUntil: 0,
+    lastNetSendAt: 0,
+    remoteFrame: null
   };
 
   function resetSimData() {
@@ -219,7 +222,25 @@
     var dt = Math.min(0.05, (ts - sim.lastTs) / 1000);
     sim.lastTs = ts;
 
-    /* Movimento pentola da tastiera/bottoni */
+    /* Modalità spettatore remota: se un telefono sta giocando live, disegna lo snapshot ricevuto */
+    if (Date.now() < sim.remoteActiveUntil && sim.remoteFrame) {
+      sim.potX = sim.remoteFrame.potX;
+      sim.potBounce = sim.remoteFrame.potBounce || 0;
+      sim.lentils = sim.remoteFrame.lentils || [];
+      sim.finished = !!sim.remoteFrame.finished;
+      drawScene(sim.ctx);
+      sim.rafId = requestAnimationFrame(stepFrame);
+      return;
+    }
+
+    /* Se siamo un telefono spettatore (non di turno), resta in attesa dei frame remoti */
+    if (V.Net && V.Net.isConnected() && !V.Net.canActLocally()) {
+      drawScene(sim.ctx);
+      sim.rafId = requestAnimationFrame(stepFrame);
+      return;
+    }
+
+    /* Se siamo Host TV e un telefono sta giocando, aspetta che il telefono finisca (o input locale Host) */
     var dir = (sim.keys.right ? 1 : 0) - (sim.keys.left ? 1 : 0);
     if (dir !== 0 && !sim.finished) {
       sim.potX += dir * POT_SPEED * dt;
@@ -259,11 +280,15 @@
         if (s.lentilsCollectedCount >= s.lentilsTarget) {
           sim.finished = true;
           sim.lentils = [];
-          V.completeActiveMinigame('10/10 lenticchie raccolte nella pentola!');
-          /* Aggiorna footer modale per mostrare tasto Rigioca */
-          var footerEl = document.getElementById('ch-footer-slot');
-          if (footerEl && V.renderChallengeActions) {
-            footerEl.innerHTML = V.renderChallengeActions(s.activeChallenge);
+          if (V.Net && V.Net.isConnected()) {
+            V.Net.send('lentils_frame', { potX: sim.potX, potBounce: 1, lentils: [], count: s.lentilsTarget, finished: true });
+            V.Net.send('lentils_complete');
+          } else {
+            V.completeActiveMinigame('10/10 lenticchie raccolte nella pentola!');
+            var footerEl = document.getElementById('ch-footer-slot');
+            if (footerEl && V.renderChallengeActions) {
+              footerEl.innerHTML = V.renderChallengeActions(s.activeChallenge);
+            }
           }
           break;
         }
@@ -272,6 +297,20 @@
       if (ln.y < LOGICAL_H + 30) remaining.push(ln);
     }
     sim.lentils = remaining;
+
+    /* Streaming live verso TV/altri telefoni (~16fps) quando connesso */
+    if (V.Net && V.Net.isConnected() && (ts - sim.lastNetSendAt) >= 60) {
+      sim.lastNetSendAt = ts;
+      V.Net.send('lentils_frame', {
+        potX: Math.round(sim.potX),
+        potBounce: sim.potBounce,
+        lentils: sim.lentils.map(function (it) {
+          return { x: Math.round(it.x), y: Math.round(it.y), r: it.r, rot: Number(it.rot.toFixed(2)), golden: it.golden, value: it.value };
+        }),
+        count: V.state.lentilsCollectedCount,
+        finished: sim.finished
+      });
+    }
 
     /* Scintille */
     var liveSparks = [];
@@ -293,6 +332,8 @@
     function moveToClientX(clientX) {
       var rect = canvas.getBoundingClientRect();
       if (rect.width <= 0) return;
+      if (V.Net && V.Net.isConnected() && !V.Net.canActLocally()) return;
+      sim.remoteActiveUntil = 0; /* Input locale riprende il controllo */
       var norm = (clientX - rect.left) / rect.width;
       sim.potX = Math.max(POT_W / 2 + 10, Math.min(LOGICAL_W - POT_W / 2 - 10, norm * LOGICAL_W));
     }
@@ -338,13 +379,22 @@
       V.state.lentilsCollectedCount = 0;
       V.state.lentilsReplay = false;
     },
+    applyRemoteFrame: function (frame) {
+      sim.remoteFrame = frame;
+      sim.remoteActiveUntil = Date.now() + 1400;
+      V.state.lentilsCollectedCount = frame.count || 0;
+      updateProgressUI();
+    },
     replay: function () {
+      if (V.Net && V.Net.isConnected()) { V.Net.send('minigame_replay'); }
       this.stop();
       resetSimData();
+      sim.remoteActiveUntil = 0;
       V.state.lentilsCollectedCount = 0;
       V.state.lentilsReplay = true;
       V.sfx.click();
-      V.renderChallengeBody();
+      if (window.VEGLIONE_PAGE === 'mobile' && V.Mobile && V.Mobile.render) V.Mobile.render();
+      else V.renderChallengeBody();
     },
     afterRender: function () {
       var canvas = document.getElementById('lentils-canvas');
@@ -368,6 +418,8 @@
     },
     nudge: function (dir) {
       if (sim.finished) return;
+      if (V.Net && V.Net.isConnected() && !V.Net.canActLocally()) return;
+      sim.remoteActiveUntil = 0;
       sim.potX = Math.max(POT_W / 2 + 10, Math.min(LOGICAL_W - POT_W / 2 - 10, sim.potX + dir * 48));
     },
     render: function () {

@@ -62,6 +62,7 @@
       V.state.larinoReplay = false;
     },
     replay: function () {
+      if (V.Net && V.Net.isConnected()) { V.Net.send('minigame_replay'); return; }
       V.state.larinoLit = [false, false, false, false, false];
       V.state.larinoReplay = true;
       V.sfx.click();
@@ -71,6 +72,11 @@
       var s = V.state;
       var ch = s.activeChallenge;
       if (!ch || ch.type !== 'larino_game' || idx < 0 || idx > 4) return;
+      if (V.Net && V.Net.isConnected()) {
+        if (!V.Net.canActLocally()) { V.showToast('È il turno di ' + V.getCurrentActorLabel() + '!'); return; }
+        V.Net.send('larino_toggle', { index: idx });
+        return;
+      }
       if (s.larinoLit[idx]) {
         V.sfx.note(PIECES[idx].note);
         return;

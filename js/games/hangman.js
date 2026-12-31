@@ -25,6 +25,12 @@
       if (isWon(word, s.hmGuessed) || s.hmWrong >= V.CONFIG.MAX_HANGMAN_WRONG) return;
       if (s.hmGuessed.indexOf(ch) !== -1) return;
 
+      if (V.Net && V.Net.isConnected()) {
+        if (!V.Net.canActLocally()) { V.showToast('È il turno di ' + V.getCurrentActorLabel() + '!'); return; }
+        V.Net.send('hangman_letter', { letter: ch });
+        return;
+      }
+
       s.hmGuessed.push(ch);
       if (word.indexOf(ch) !== -1) {
         V.sfx.ok();

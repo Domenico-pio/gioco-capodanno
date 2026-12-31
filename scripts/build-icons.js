@@ -23,9 +23,13 @@ function cleanSvg(raw) {
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/\r?\n/g, ' ')
     .replace(/\s+/g, ' ')
-    .replace(/\sclass="[^"]*"/g, '')
-    .replace(/\swidth="[^"]*"/g, '')
-    .replace(/\sheight="[^"]*"/g, '')
+    .replace(/<svg\b([^>]*)>/i, (_, attrs) => {
+      const cleaned = attrs
+        .replace(/\sclass="[^"]*"/g, '')
+        .replace(/\swidth="[^"]*"/g, '')
+        .replace(/\sheight="[^"]*"/g, '');
+      return '<svg' + cleaned + '>';
+    })
     .trim();
 }
 

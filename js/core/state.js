@@ -51,15 +51,63 @@
     hmWrong: 0,
     larinoLit: [false, false, false, false, false],
     larinoReplay: false,
-    grapesEatenIds: [],
-    grapeChewing: false,
-    grapeChewTimer: null,
+    grapesScore: 0,
+    grapesTray: [],
+    grapeFaceState: 'idle', /* 'idle' | 'chew' | 'gross' | 'win' */
+    grapeFaceTimer: null,
     grapesReplay: false,
     lentilsCollectedCount: 0,
     lentilsTarget: CFG.LENTILS_TARGET,
     lentilsReplay: false,
-    raceSteps: 0,
+    raceProgress: 0,
+    raceMeters: 0,
     raceReplay: false
+  };
+
+  var grapeUidCounter = 1;
+  V.generateGrapesTray = function () {
+    var size = CFG.GRAPES_TRAY_SIZE || 5;
+    var minGood = CFG.GRAPES_MIN_GOOD || 2;
+    var goodIdxs = {};
+    while (Object.keys(goodIdxs).length < minGood) {
+      goodIdxs[Math.floor(Math.random() * size)] = true;
+    }
+    var baseXs = [10, 30, 50, 70, 90];
+    var startHigh = Math.random() < 0.5;
+    var spots = baseXs.map(function (bx, i) {
+      var high = (i % 2 === 0) ? startHigh : !startHigh;
+      return {
+        x: Math.max(9, Math.min(91, Math.round(bx + (Math.random() - 0.5) * 6))),
+        y: high ? Math.round(18 + Math.random() * 8) : Math.round(72 + Math.random() * 8)
+      };
+    });
+    spots = V.shuffleArray(spots);
+
+    var tray = [];
+    for (var i = 0; i < size; i++) {
+      tray.push({
+        uid: 'g_' + (grapeUidCounter++) + '_' + Math.floor(Math.random() * 999),
+        bad: goodIdxs[i] ? false : (Math.random() < 0.55),
+        x: spots[i].x,
+        y: spots[i].y,
+        rot: Math.round((Math.random() - 0.5) * 28)
+      });
+    }
+    return tray;
+  };
+
+  V.replaceGrapeSlot = function (tray, slotIdx) {
+    var minGood = CFG.GRAPES_MIN_GOOD || 2;
+    var otherGood = 0;
+    for (var i = 0; i < tray.length; i++) {
+      if (i !== slotIdx && tray[i] && !tray[i].bad) otherGood += 1;
+    }
+    var mustBeGood = otherGood < minGood;
+    tray[slotIdx] = {
+      uid: 'g_' + (grapeUidCounter++) + '_' + Math.floor(Math.random() * 999),
+      bad: mustBeGood ? false : (Math.random() < 0.55)
+    };
+    return tray;
   };
 
   V.normalizePawnId = function (val, fallback) {
@@ -81,13 +129,16 @@
   };
 
   V.clearActiveTimers = function () {
-    if (V.state.grapeChewTimer) {
-      clearTimeout(V.state.grapeChewTimer);
-      V.state.grapeChewTimer = null;
+    if (V.state.grapeFaceTimer) {
+      clearTimeout(V.state.grapeFaceTimer);
+      V.state.grapeFaceTimer = null;
     }
-    V.state.grapeChewing = false;
+    V.state.grapeFaceState = 'idle';
     if (V.Games && V.Games.minigame_lentils && V.Games.minigame_lentils.stop) {
       V.Games.minigame_lentils.stop();
+    }
+    if (V.Games && V.Games.minigame_race && V.Games.minigame_race.stop) {
+      V.Games.minigame_race.stop();
     }
     if (V.stopWheelSpin) V.stopWheelSpin();
   };

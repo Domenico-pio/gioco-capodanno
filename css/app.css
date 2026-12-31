@@ -272,3 +272,144 @@ html, body {
   50% { filter: brightness(1.22) drop-shadow(0 0 28px rgba(254, 240, 138, 1)); }
 }
 .larino-all-lit { animation: larinoParty 1.1s ease-in-out infinite; }
+
+/* Reazioni Live degli spettatori sulla TV */
+#cheer-stage {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 165;
+}
+
+@keyframes cheerFloat {
+  0% { opacity: 0; transform: translate(-50%, 30px) scale(0.8); }
+  15% { opacity: 1; transform: translate(-50%, -40px) scale(1.06); }
+  80% { opacity: 1; transform: translate(-50%, -260px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -330px) scale(0.92); }
+}
+
+.cheer-bubble {
+  position: fixed;
+  bottom: 92px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(17, 24, 52, 0.94);
+  border: 2px solid #f5c869;
+  border-radius: 999px;
+  padding: 6px 14px 6px 8px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+  animation: cheerFloat 2.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* QR Code SVG offline nel modale Connetti Telefoni */
+.qr-frame svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 12px;
+}
+
+/* Controller Mobile (/play) */
+.mobile-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  max-width: 560px;
+  margin: 0 auto;
+  padding-bottom: 24px;
+}
+
+/* Drag & Drop Chicchi d'Uva */
+.grape-dropzone {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 24px;
+  border: 3px dashed rgba(245, 200, 105, 0.35);
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+.grape-dropzone.mouth-drop-hover {
+  border-color: #fef08a;
+  background: rgba(245, 200, 105, 0.16);
+  transform: scale(1.06);
+  box-shadow: 0 0 28px rgba(254, 240, 138, 0.65);
+}
+.grape-drag-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 260;
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%) scale(1.18);
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.8));
+}
+@keyframes faceGrossShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px) rotate(-2deg); }
+  40% { transform: translateX(6px) rotate(2deg); }
+  60% { transform: translateX(-5px) rotate(-1deg); }
+  80% { transform: translateX(4px) rotate(1deg); }
+}
+.face-gross { transform-origin: 150px 106px; animation: faceGrossShake 0.48s ease-in-out; }
+
+/* Vassoio 2D sparso per i chicchi d'uva */
+.grapes-scatter-board {
+  position: relative;
+  width: 100%;
+  height: 192px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 50%, rgba(245, 200, 105, 0.08), transparent 72%);
+  overflow: visible;
+}
+.grape-scatter-item {
+  position: absolute;
+}
+@keyframes grapePopIn {
+  0% { opacity: 0; scale: 0.65; }
+  100% { opacity: 1; scale: 1; }
+}
+.grape-pop-in {
+  animation: grapePopIn 0.22s ease-out;
+}
+@media (max-width: 560px) {
+  .grapes-scatter-board {
+    height: 186px;
+  }
+}
+
+/* Gran Finale "Buon 2027" Full-Screen */
+@keyframes goldShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+@keyframes finishBreath {
+  0% { transform: scale(0.985); }
+  100% { transform: scale(1.03); }
+}
+.finish-title-mega {
+  font-size: clamp(4.6rem, 18vw, 22rem);
+  line-height: 0.96;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  background: linear-gradient(90deg, #fef08a 0%, #f5c869 25%, #ffffff 50%, #f5c869 75%, #d4a63f 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 42px rgba(245, 200, 105, 0.95)) drop-shadow(0 12px 32px rgba(0, 0, 0, 0.85));
+  animation: goldShimmer 3.2s linear infinite, finishBreath 2.6s ease-in-out infinite alternate;
+}
+@media (max-width: 560px) {
+  .finish-title-mega {
+    white-space: normal;
+    font-size: clamp(3.8rem, 22vw, 6.5rem);
+  }
+}
+

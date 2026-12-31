@@ -23,6 +23,7 @@
     if (id === 'lightbox') V.closeLightbox();
     else if (id === 'challenge-modal') V.closeChallenge();
     else if (id === 'teams-modal') V.closeTeamsModal();
+    else if (id === 'connect-modal' && V.closeConnectModal) V.closeConnectModal();
     else if (id === 'confirm-modal') {
       var cm = document.getElementById('confirm-modal');
       if (cm) { cm.classList.add('hidden'); cm.classList.remove('flex'); }
@@ -60,7 +61,13 @@
         return;
       }
       if (el.id === 'ch-surprise-act') { V.triggerSurpriseEffect(); return; }
-      if (el.id === 'finish-close') { V.closeFinishCelebration(); return; }
+      if (el.id === 'btn-connect' && V.openConnectModal) { V.sfx.click(); V.openConnectModal(); return; }
+      if (el.id === 'connect-close' && V.closeConnectModal) { V.closeConnectModal(); return; }
+      if (el.id === 'finish-close') {
+        if (V.Net && V.Net.isConnected() && V.Net.isHost()) V.Net.send('close_finish');
+        V.closeFinishCelebration();
+        return;
+      }
       if (el.id === 'btn-new-game') {
         V.sfx.click();
         var cm = document.getElementById('confirm-modal');
@@ -70,13 +77,13 @@
       if (el.id === 'confirm-cancel') { closeModalById('confirm-modal'); return; }
       if (el.id === 'confirm-yes') {
         closeModalById('confirm-modal');
-        V.resetGame();
+        if (V.Net && V.Net.isConnected() && V.Net.isHost()) V.Net.send('reset_game');
+        else V.resetGame();
         return;
       }
       if (el.id === 'btn-fireworks') {
-        V.sfx.pop();
-        V.launchFireworks(6);
-        V.showToast('Cin cin! Buon 2027!');
+        if (V.Net && V.Net.isConnected() && V.Net.isHost()) V.Net.send('fireworks_burst');
+        else V.triggerFinishCelebration('');
         return;
       }
       if (el.id === 'btn-audio') {
@@ -94,6 +101,10 @@
       if (el.hasAttribute('data-score')) {
         var idx = parseInt(el.getAttribute('data-score'), 10);
         var delta = parseInt(el.getAttribute('data-delta'), 10);
+        if (V.Net && V.Net.isConnected()) {
+          if (V.Net.isHost()) V.Net.send('adjust_score', { teamId: idx, delta: delta });
+          return;
+        }
         V.state.teams[idx].score = Math.max(0, V.state.teams[idx].score + delta);
         V.saveState();
         if (delta > 0) V.sfx.ok(); else V.sfx.click();
@@ -104,6 +115,10 @@
       if (el.hasAttribute('data-set-turn')) {
         var targetTurn = parseInt(el.getAttribute('data-set-turn'), 10);
         if (!isNaN(targetTurn) && targetTurn !== V.state.currentTurn) {
+          if (V.Net && V.Net.isConnected()) {
+            if (V.Net.isHost()) V.Net.send('set_turn', { teamId: targetTurn });
+            return;
+          }
           V.state.currentTurn = targetTurn;
           V.state.selectedSliceId = null;
           V.setDefaultStatusMessage();
@@ -170,5 +185,17 @@
     V.setDefaultStatusMessage();
     V.initCountdown();
     V.renderAll();
+
+    /* Banner di ritorno al controller mobile quando aperto da telefono in Vista Completa */
+    if (V.Net && V.Net.isFullFromMobile()) {
+      var backBar = document.getElementById('mobile-full-bar');
+      if (backBar) backBar.classList.remove('hidden');
+      var btnTeams = document.getElementById('btn-teams');
+      var btnReset = document.getElementById('btn-new-game');
+      if (btnTeams) btnTeams.classList.add('hidden');
+      if (btnReset) btnReset.classList.add('hidden');
+    }
+    if (V.updateConnectBadge) V.updateConnectBadge();
+    if (V.Net) V.Net.init();
   });
 })(window.Veglione = window.Veglione || {});

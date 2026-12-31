@@ -281,6 +281,8 @@
       + '</svg>';
   };
 
+  var resolvedImgCache = {};
+
   V.renderPostcardMediaHTML = function (key, uidPrefix, opts) {
     opts = opts || {};
     var hideIdentity = !!opts.hideIdentity;
@@ -288,16 +290,32 @@
     var meta = V.POSTCARDS[key];
     if (!meta) return V.buildPostcardFallbackSVG(key, uidPrefix, opts.label, hideIdentity);
 
-    var src = 'img/' + meta.slug + '.jpg';
-    var fallbacks = V.CONFIG.IMG_EXT_FALLBACKS.map(function (ext) {
-      return 'img/' + meta.slug + '.' + ext;
-    }).join('|');
+    var slug = String(meta.slug || key);
+    var mappedUrl = (V.Net && V.Net.getImageUrl) ? V.Net.getImageUrl(slug) : null;
+    var src = '';
+    var fallbacks = '';
+
+    if (mappedUrl) {
+      src = mappedUrl;
+      fallbacks = '';
+    } else if (resolvedImgCache[slug]) {
+      src = resolvedImgCache[slug];
+      fallbacks = '';
+    } else {
+      var prefix = (V.Net && V.Net.isServerMode()) ? '/img/' : 'img/';
+      src = prefix + slug + '.jpg';
+      fallbacks = V.CONFIG.IMG_EXT_FALLBACKS.map(function (ext) {
+        return prefix + slug + '.' + ext;
+      }).join('|');
+    }
+
     var safeAlt = hideIdentity ? 'Fotografia storica d’archivio' : (opts.label || meta.title);
     var safeLbl = hideIdentity ? 'Archivio Storico · Foto d’Epoca' : (opts.label || '');
 
     return '<img class="postcard-img' + (kenBurns ? ' ken-burns-img' : '') + '" src="' + V.esc(src) + '"'
       + ' alt="' + V.esc(safeAlt) + '"'
       + ' data-postcard-img="' + V.esc(key) + '"'
+      + ' data-slug="' + V.esc(slug) + '"'
       + ' data-uid="' + V.esc(uidPrefix || 'th') + '"'
       + ' data-label="' + V.esc(safeLbl) + '"'
       + ' data-hide-id="' + (hideIdentity ? '1' : '0') + '"'
@@ -306,6 +324,14 @@
   };
 
   V.initPostcardFallbacks = function () {
+    document.addEventListener('load', function (e) {
+      var img = e.target;
+      if (!img || img.tagName !== 'IMG' || !img.hasAttribute('data-postcard-img')) return;
+      var slug = img.getAttribute('data-slug');
+      var src = img.getAttribute('src');
+      if (slug && src) resolvedImgCache[slug] = src;
+    }, true);
+
     document.addEventListener('error', function (e) {
       var img = e.target;
       if (!img || img.tagName !== 'IMG' || !img.hasAttribute('data-postcard-img')) return;

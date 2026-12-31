@@ -1,15 +1,20 @@
 {
   "name": "veglione-capodanno-2027",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "Veglione in Famiglia: Campobasso, Molise & Porto — Edizione Capodanno 2027 (100% offline)",
+  "description": "Veglione in Famiglia: Ruota Trivial Capodanno 2027 — Server LAN & Multiplayer locale (100% offline)",
   "scripts": {
+    "start": "node server/server.js",
     "build:icons": "node scripts/build-icons.js",
     "build:css": "tailwindcss -i ./src/input.css -o ./css/tailwind.css --minify",
     "build": "npm run build:icons && npm run build:css",
     "validate": "node scripts/validate.js"
   },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  },
   "devDependencies": {
-    "tailwindcss": "^3.4.17"
+    "tailwindcss": "3.4.17"
   }
 }

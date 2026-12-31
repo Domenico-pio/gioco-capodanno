@@ -1,7 +1,8 @@
-/* Canvas pirotecnico DPR-aware con sottotitolo vincitore opzionale */
+/* Canvas pirotecnico DPR-aware — Gran Finale "Buon 2027" con cornice di fuochi e scie luminose */
 (function (V) {
   'use strict';
 
+  var MAX_PARTICLES = 900;
   var canvas = null;
   var ctx = null;
   var particles = [];
@@ -31,23 +32,42 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
 
-  function spawnBurst() {
+  function pickBurstCenter(perimeter) {
+    if (!perimeter) {
+      return { x: viewW * (0.1 + Math.random() * 0.8), y: viewH * (0.1 + Math.random() * 0.55) };
+    }
+    var side = Math.floor(Math.random() * 5);
+    if (side === 0) return { x: viewW * (0.06 + Math.random() * 0.88), y: viewH * (0.06 + Math.random() * 0.2) }; /* sopra */
+    if (side === 1) return { x: viewW * (0.06 + Math.random() * 0.88), y: viewH * (0.76 + Math.random() * 0.18) }; /* sotto */
+    if (side === 2) return { x: viewW * (0.04 + Math.random() * 0.18), y: viewH * (0.18 + Math.random() * 0.64) }; /* sinistra */
+    if (side === 3) return { x: viewW * (0.78 + Math.random() * 0.18), y: viewH * (0.18 + Math.random() * 0.64) }; /* destra */
+    return { x: viewW * (0.2 + Math.random() * 0.6), y: viewH * (0.15 + Math.random() * 0.7) };
+  }
+
+  function spawnBurst(opts) {
     if (!canvas || !ctx || document.hidden) return;
-    var colors = ['#f5c869', '#fef08a', '#ffffff', '#fb7185', '#60a5fa', '#c084fc', '#34d399'];
-    var cx = viewW * (0.1 + Math.random() * 0.8);
-    var cy = viewH * (0.1 + Math.random() * 0.55);
-    var count = 42;
+    if (particles.length >= MAX_PARTICLES) return;
+    opts = opts || {};
+    var colors = ['#f5c869', '#fef08a', '#ffffff', '#fb7185', '#60a5fa', '#c084fc', '#34d399', '#fb923c'];
+    var pos = pickBurstCenter(!!opts.perimeter);
+    var count = opts.count || (opts.perimeter ? 64 : 44);
+    var baseColor = Math.random() < 0.45 ? colors[Math.floor(Math.random() * colors.length)] : null;
+
     for (var i = 0; i < count; i++) {
-      var ang = (Math.PI * 2 * i) / count;
-      var spd = 2.4 + Math.random() * 5.8;
+      var ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.12;
+      var spd = (opts.perimeter ? 2.6 : 2.2) + Math.random() * (opts.perimeter ? 6.8 : 5.4);
+      var col = baseColor && Math.random() < 0.7 ? baseColor : colors[Math.floor(Math.random() * colors.length)];
       particles.push({
-        x: cx,
-        y: cy,
+        x: pos.x,
+        y: pos.y,
+        px: pos.x,
+        py: pos.y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
         life: 1,
-        r: 2 + Math.random() * 3,
-        c: colors[Math.floor(Math.random() * colors.length)]
+        decay: 0.011 + Math.random() * 0.01,
+        r: 2 + Math.random() * 3.2,
+        c: col
       });
     }
     if (!running) {
@@ -65,15 +85,26 @@
     var alive = [];
     for (var i = 0; i < particles.length; i++) {
       var p = particles[i];
+      p.px = p.x;
+      p.py = p.y;
       p.x += p.vx;
       p.y += p.vy;
+      p.vx *= 0.988;
       p.vy += 0.055;
-      p.life -= 0.015;
+      p.life -= p.decay;
       if (p.life > 0) {
-        ctx.globalAlpha = p.life;
+        ctx.globalAlpha = Math.max(0, p.life);
+        /* Scia luminosa */
+        ctx.strokeStyle = p.c;
+        ctx.lineWidth = Math.max(1.2, p.r * 0.75);
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = p.c;
+        ctx.moveTo(p.px, p.py);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        /* Testa brillante */
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * (0.65 + p.life * 0.35), 0, Math.PI * 2);
+        ctx.fillStyle = p.life > 0.75 ? '#ffffff' : p.c;
         ctx.fill();
         alive.push(p);
       }
@@ -90,14 +121,20 @@
   V.launchFireworks = function (bursts) {
     var total = bursts || 3;
     for (var b = 0; b < total; b++) {
-      setTimeout(spawnBurst, b * 240);
+      setTimeout(function () { spawnBurst({ perimeter: false }); }, b * 220);
     }
   };
 
   V.startContinuousFireworks = function () {
     V.stopContinuousFireworks();
-    V.launchFireworks(6);
-    continuousTimer = setInterval(spawnBurst, 650);
+    /* Salva iniziale imponente attorno alla scritta "Buon 2027" */
+    for (var b = 0; b < 10; b++) {
+      setTimeout(function () { spawnBurst({ perimeter: true, count: 68 }); }, b * 140);
+    }
+    continuousTimer = setInterval(function () {
+      spawnBurst({ perimeter: true, count: 60 });
+      spawnBurst({ perimeter: true, count: 52 });
+    }, 340);
   };
 
   V.stopContinuousFireworks = function () {

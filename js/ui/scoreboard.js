@@ -23,12 +23,14 @@
     grid.className = gCls;
 
     var target = s.targetScore;
+    var phoneCounts = (V.Net && V.Net.getMeta) ? (V.Net.getMeta().teamCounts || {}) : {};
     var html = '';
     for (var i = 0; i < s.teamCount; i++) {
       var t = s.teams[i];
       var isTurn = i === s.currentTurn;
       var pct = target > 0 ? Math.min(100, Math.round((t.score / target) * 100)) : 0;
       var won = target > 0 && t.score >= target;
+      var phones = phoneCounts[i] || 0;
       var scoreText = target > 0 ? (t.score + ' / ' + target + ' pt') : (t.score + ' pt');
 
       html += '<div data-set-turn="' + i + '" title="Clicca per passare il turno a questa squadra"'
@@ -44,6 +46,7 @@
         + '<span class="text-sm font-extrabold text-white ellipsis-text">' + V.esc(V.getTeamLabel(t, i)) + '</span>'
         + (isTurn ? '<span class="text-[9px] font-black uppercase bg-[#fef08a] text-[#070b1a] px-1.5 py-0.5 rounded shrink-0">TURNO</span>' : '')
         + (won ? '<span class="text-[9px] font-black uppercase bg-emerald-500 text-[#070b1a] px-1.5 py-0.5 rounded shrink-0">WIN</span>' : '')
+        + (phones > 0 ? '<span class="inline-flex items-center gap-0.5 text-[9px] font-black bg-emerald-600/35 text-emerald-200 border border-emerald-400/50 px-1 py-0.5 rounded shrink-0" title="Telefoni collegati">' + V.icon('smartphone', 'w-2.5 h-2.5') + phones + '</span>' : '')
         + '</div>'
         + '<div class="text-sm font-black text-[#f5c869] leading-tight ellipsis-text">' + scoreText + '</div>'
         + '</div></div>'

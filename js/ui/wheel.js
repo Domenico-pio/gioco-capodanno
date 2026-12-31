@@ -129,29 +129,13 @@
     V.state.spinning = false;
   };
 
-  V.spinWheel = function () {
+  function runSpinAnimation(startAngle, endAngle, duration, targetSliceId, fromServer) {
     var s = V.state;
-    if (s.spinning) return;
-
-    /* Conferma manuale: se uno spicchio è già estratto, aprilo */
-    if (s.selectedSliceId !== null) {
-      V.openSelectedSliceChallenge();
-      return;
-    }
-
     var ang = V.SLICE_ANGLE;
-    var count = V.WHEEL_SLICES.length;
-    var targetIdx = Math.floor(Math.random() * count);
-    var targetSlice = V.WHEEL_SLICES[targetIdx];
-
-    /* Allinea il centro dello spicchio target (con piccolo jitter sicuro ±6°) sotto ore 12 */
-    var jitter = (Math.random() - 0.5) * 12;
-    var desiredMod = (360 - ((targetIdx * ang) + ang / 2) + jitter + 360) % 360;
-    var curMod = ((s.wheelAngle % 360) + 360) % 360;
-    var delta = (desiredMod - curMod + 360) % 360;
-    var fullTurns = (5 + Math.floor(Math.random() * 2)) * 360;
-    var startAngle = s.wheelAngle;
-    var endAngle = startAngle + fullTurns + delta;
+    if (spinRafId) {
+      cancelAnimationFrame(spinRafId);
+      spinRafId = null;
+    }
 
     s.spinning = true;
     s.selectedSliceId = null;
@@ -159,7 +143,6 @@
     V.renderTurnPanel();
     V.renderWheel();
 
-    var duration = 3400;
     var startTime = performance.now();
     var lastTickBucket = Math.floor(startAngle / ang);
 
@@ -168,7 +151,6 @@
     }
 
     function frame(now) {
-      if (!s.spinning) return;
       var t = Math.min(1, (now - startTime) / duration);
       var current = startAngle + (endAngle - startAngle) * easeOutQuint(t);
       s.wheelAngle = current;
@@ -185,17 +167,55 @@
         spinRafId = requestAnimationFrame(frame);
       } else {
         spinRafId = null;
-        s.spinning = false;
-        s.selectedSliceId = targetSlice.id;
-        V.sfx.pop();
-        V.setDefaultStatusMessage();
-        V.saveState();
-        V.renderAll();
+        if (!fromServer) {
+          s.spinning = false;
+          s.selectedSliceId = targetSliceId;
+          V.sfx.pop();
+          V.setDefaultStatusMessage();
+          V.saveState();
+          V.renderAll();
+        }
       }
     }
 
     V.sfx.click();
     spinRafId = requestAnimationFrame(frame);
+  }
+
+  V.animateWheelTo = function (payload) {
+    if (!payload) return;
+    runSpinAnimation(payload.startAngle, payload.endAngle, payload.duration || 3400, payload.targetSliceId, true);
+  };
+
+  V.spinWheel = function () {
+    var s = V.state;
+    if (s.spinning) return;
+
+    if (V.Net && V.Net.isConnected()) {
+      if (!V.Net.canActLocally()) {
+        V.showToast('È il turno di ' + V.getCurrentActorLabel() + '!');
+        return;
+      }
+      V.Net.send(s.selectedSliceId !== null ? 'open_selected_slice' : 'spin_wheel');
+      return;
+    }
+
+    /* Modalità locale (file://) */
+    if (s.selectedSliceId !== null) {
+      V.openSelectedSliceChallenge();
+      return;
+    }
+
+    var ang = V.SLICE_ANGLE;
+    var count = V.WHEEL_SLICES.length;
+    var targetIdx = Math.floor(Math.random() * count);
+    var targetSlice = V.WHEEL_SLICES[targetIdx];
+    var jitter = (Math.random() - 0.5) * 12;
+    var desiredMod = (360 - ((targetIdx * ang) + ang / 2) + jitter + 360) % 360;
+    var curMod = ((s.wheelAngle % 360) + 360) % 360;
+    var delta = (desiredMod - curMod + 360) % 360;
+    var fullTurns = (5 + Math.floor(Math.random() * 2)) * 360;
+    runSpinAnimation(s.wheelAngle, s.wheelAngle + fullTurns + delta, 3400, targetSlice.id, false);
   };
 
   V.selectSliceManually = function (sliceId) {
@@ -203,6 +223,14 @@
     if (s.spinning) return;
     var sl = V.WHEEL_SLICES[sliceId - 1];
     if (!sl) return;
+    if (V.Net && V.Net.isConnected()) {
+      if (!V.Net.canActLocally()) {
+        V.showToast('È il turno di ' + V.getCurrentActorLabel() + '!');
+        return;
+      }
+      V.Net.send('select_slice', { sliceId: sl.id });
+      return;
+    }
     s.selectedSliceId = sl.id;
     s.jollyChooseCategory = false;
     V.sfx.click();

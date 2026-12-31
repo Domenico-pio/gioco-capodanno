@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Controller Mobile — Veglione 2027</title>
+  <link rel="stylesheet" href="css/tailwind.css" />
+  <link rel="stylesheet" href="css/app.css" />
+  <script>window.VEGLIONE_PAGE = 'mobile';</script>
+</head>
+<body class="overflow-y-auto">
+  <div class="stars-bg" aria-hidden="true"></div>
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+  <div class="mobile-shell relative z-10 px-3 pt-2.5">
+    <!-- Top Bar Mobile -->
+    <header id="mobile-header" class="sticky top-0 z-30 bg-[#070b1a]/95 backdrop-blur-md border border-[#d4a63f]/50 rounded-2xl px-3 py-2 mb-3 flex items-center justify-between gap-2 shadow-xl">
+      <div id="mobile-team-badge" class="flex items-center gap-2 min-w-0 flex-1"></div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="m-btn-teams" type="button" class="btn-tv bg-[#111834] border border-[#d4a63f]/50 text-amber-200 font-bold text-xs px-2.5 py-1.5 rounded-xl">Squadre</button>
+        <a id="m-btn-fullview" href="/?view=full" class="btn-tv inline-flex items-center gap-1 bg-[#1e3a8a] border border-blue-400/50 text-white font-bold text-xs px-2.5 py-1.5 rounded-xl">
+          <span data-icon="tv" data-icon-class="w-3.5 h-3.5"></span>
+          <span>Vista Ruota</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Contenuto Dinamico Controller -->
+    <main id="mobile-root" class="flex-1 space-y-3"></main>
+  </div>
+
+  <!-- Toast Mobile -->
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[180] pointer-events-none opacity-0 transition-opacity duration-300 bg-[#111834] border-2 border-[#f5c869] text-amber-100 font-black px-4 py-2 rounded-2xl shadow-2xl text-sm text-center max-w-[92vw]"></div>
+
+  <!-- Lightbox Foto -->
+  <div id="lightbox" role="dialog" aria-modal="true" data-backdrop-close="lightbox" class="fixed inset-0 z-[170] hidden items-center justify-center bg-[#040712]/94 backdrop-blur-md p-3">
+    <div class="relative w-full max-w-lg bg-[#111834] border-2 border-[#f5c869] rounded-3xl p-3 shadow-2xl">
+      <button id="lightbox-close" type="button" aria-label="Chiudi" class="btn-tv absolute top-2 right-2 z-10 bg-[#070b1a] border border-[#f5c869]/60 text-amber-200 w-9 h-9 rounded-xl flex items-center justify-center">
+        <span data-icon="x" data-icon-class="w-4 h-4"></span>
+      </button>
+      <div id="lightbox-media" class="w-full aspect-[5/3] rounded-2xl overflow-hidden bg-[#070b1a]"></div>
+      <div id="lightbox-title" class="text-center text-lg font-black gold-text mt-2"></div>
+      <p id="lightbox-caption" class="text-center text-xs text-slate-200 mt-1"></p>
+    </div>
+  </div>
+
+  <script defer src="js/config.js"></script>
+  <script defer src="js/icons.js"></script>
+  <script defer src="js/data/postcards.js"></script>
+  <script defer src="js/data/wheel.js"></script>
+  <script defer src="js/data/challenge-pool.js"></script>
+  <script defer src="js/core/audio.js"></script>
+  <script defer src="js/core/fireworks.js"></script>
+  <script defer src="js/core/state.js"></script>
+  <script defer src="js/core/net.js"></script>
+  <script defer src="js/games/larino.js"></script>
+  <script defer src="js/games/grapes.js"></script>
+  <script defer src="js/games/lentils.js"></script>
+  <script defer src="js/games/race.js"></script>
+  <script defer src="js/games/hangman.js"></script>
+  <script defer src="js/games/registry.js"></script>
+  <script defer src="js/ui/lightbox.js"></script>
+  <script defer src="js/mobile/play.js"></script>
+</body>
+</html>

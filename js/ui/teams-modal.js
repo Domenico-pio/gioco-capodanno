@@ -78,7 +78,7 @@
         var active = draftSoloPawn === p.id;
         return '<button type="button" data-solo-pawn="' + p.id + '" title="' + V.esc(p.label) + '"'
           + ' class="btn-tv w-12 h-12 rounded-xl border-2 p-2 flex items-center justify-center '
-          + (active ? 'bg-[#f5c869] border-white scale-110' : 'bg-[#070b1a] border-[#d4a63f]/40') + '">'
+          + (active ? 'bg-[#1e293b] border-[#fef08a] ring-2 ring-[#fef08a] scale-110' : 'bg-[#070b1a] border-[#d4a63f]/40') + '">'
           + V.pawnIcon(p.id, 'w-full h-full') + '</button>';
       }).join('');
     }
@@ -114,8 +114,8 @@
         var icons = V.PAWN_ICONS.map(function (p) {
           var active = draftIcons[i] === p.id;
           return '<button type="button" data-icon-team="' + i + '" data-icon-val="' + p.id + '" title="' + V.esc(p.label) + '"'
-            + ' class="btn-tv w-9 h-9 rounded-lg border p-1.5 flex items-center justify-center '
-            + (active ? 'bg-[#f5c869] border-white scale-105' : 'bg-[#070b1a] border-white/15 opacity-75 hover:opacity-100') + '">'
+            + ' class="btn-tv w-9 h-9 rounded-lg border-2 p-1.5 flex items-center justify-center '
+            + (active ? 'bg-[#1e293b] border-[#fef08a] ring-2 ring-[#fef08a] scale-105' : 'bg-[#070b1a] border-white/15 opacity-75 hover:opacity-100') + '">'
             + V.pawnIcon(p.id, 'w-full h-full') + '</button>';
         }).join('');
         var isDup = dups.indexOf(draftIcons[i]) !== -1;
@@ -145,14 +145,32 @@
     }
     if (el.id === 'teams-save') {
       var s = V.state;
+      var updatedTeams = [];
+      for (var k = 0; k < V.CONFIG.MAX_TEAMS; k++) {
+        updatedTeams.push({
+          name: draftNames[k].trim().slice(0, V.CONFIG.MAX_TEAM_NAME_LEN),
+          icon: draftIcons[k]
+        });
+      }
+      if (V.Net && V.Net.isConnected() && V.Net.isHost()) {
+        V.Net.send('update_settings', {
+          mode: draftMode,
+          teamCount: draftCount,
+          targetScore: draftTargetScore,
+          soloPawn: draftSoloPawn,
+          teams: updatedTeams
+        });
+        V.closeTeamsModal();
+        return true;
+      }
       s.mode = draftMode;
       s.teamCount = draftCount;
       s.targetScore = draftTargetScore;
       s.soloPawn = draftSoloPawn;
       if (s.currentTurn >= s.teamCount) s.currentTurn = 0;
-      for (var k = 0; k < V.CONFIG.MAX_TEAMS; k++) {
-        s.teams[k].name = draftNames[k].trim().slice(0, V.CONFIG.MAX_TEAM_NAME_LEN);
-        s.teams[k].icon = draftIcons[k];
+      for (var j = 0; j < V.CONFIG.MAX_TEAMS; j++) {
+        s.teams[j].name = updatedTeams[j].name;
+        s.teams[j].icon = updatedTeams[j].icon;
       }
       V.setDefaultStatusMessage();
       V.saveState();

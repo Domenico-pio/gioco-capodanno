@@ -10,8 +10,18 @@
 <body>
   <div class="stars-bg" aria-hidden="true"></div>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
+  <div id="cheer-stage" aria-hidden="true"></div>
 
   <div class="app-shell">
+    <!-- Banner visibile solo quando aperto da smartphone in Vista Completa -->
+    <div id="mobile-full-bar" class="hidden bg-amber-950/95 border-b border-[#f5c869] px-3 py-1.5 z-50 flex items-center justify-between gap-2">
+      <span class="text-xs font-bold text-amber-100">Vista Completa · Telefono</span>
+      <a href="/play" class="btn-tv inline-flex items-center gap-1.5 bg-[#f5c869] text-[#070b1a] font-black text-xs px-3 py-1 rounded-lg">
+        <span data-icon="smartphone" data-icon-class="w-3.5 h-3.5"></span>
+        <span>Torna al Controller</span>
+      </a>
+    </div>
+
     <!-- HEADER COMPATTO SU UNA SOLA RIGA -->
     <header class="bg-[#070b1a]/95 backdrop-blur-md border-b border-[#d4a63f]/45 px-3 lg:px-5 py-2 z-40">
       <div class="max-w-[1520px] mx-auto flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
@@ -36,6 +46,10 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <button id="btn-connect" type="button" class="hidden btn-tv inline-flex items-center gap-1.5 bg-emerald-800/90 border border-emerald-400/70 text-emerald-100 font-bold text-xs sm:text-sm px-2.5 py-1.5 rounded-xl">
+            <span data-icon="qr-code" data-icon-class="w-4 h-4 shrink-0"></span>
+            <span>Telefoni (0)</span>
+          </button>
           <button id="btn-fireworks" type="button" class="btn-tv inline-flex items-center gap-1.5 bg-gradient-to-r from-[#f5c869] to-[#d4a63f] text-[#070b1a] font-black text-xs sm:text-sm px-2.5 py-1.5 rounded-xl shadow">
             <span data-icon="sparkles" data-icon-class="w-4 h-4 shrink-0"></span>
             <span>Brindisi</span>
@@ -127,17 +141,15 @@
     </div>
   </div>
 
-  <!-- OVERLAY VITTORIA / BUON 2027 -->
-  <div id="finish-overlay" role="dialog" aria-modal="true" aria-label="Buon 2027" class="fixed inset-0 z-[150] hidden items-center justify-center bg-[#040712]/65 pointer-events-auto">
+  <!-- OVERLAY VITTORIA / BUON 2027 FULL-SCREEN -->
+  <div id="finish-overlay" role="dialog" aria-modal="true" aria-label="Buon 2027" class="fixed inset-0 z-[150] hidden items-center justify-center bg-[#040712]/72 pointer-events-auto overflow-hidden">
     <button id="finish-close" type="button" class="btn-tv fixed top-5 right-5 z-[165] inline-flex items-center gap-1.5 bg-[#070b1a]/85 border border-[#f5c869]/75 text-amber-200 font-bold px-4 py-2 rounded-xl text-sm backdrop-blur-sm">
       <span>Chiudi</span>
       <span data-icon="x" data-icon-class="w-4 h-4"></span>
     </button>
-    <div class="text-center pointer-events-none select-none px-4 relative z-[160]">
-      <div class="text-6xl sm:text-8xl lg:text-9xl font-black gold-text drop-shadow-[0_0_35px_rgba(245,200,105,0.85)] tracking-tight">
-        Buon 2027
-      </div>
-      <div id="finish-subtitle" class="hidden mt-4 text-2xl sm:text-4xl font-black text-amber-100 drop-shadow-[0_4px_14px_rgba(0,0,0,0.9)]"></div>
+    <div class="w-full h-full flex flex-col items-center justify-center text-center pointer-events-none select-none px-4 relative z-[160]">
+      <div class="finish-title-mega font-black">Buon 2027</div>
+      <div id="finish-subtitle" class="hidden mt-4 sm:mt-6 text-2xl sm:text-4xl lg:text-5xl font-black text-amber-100 drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)]"></div>
     </div>
   </div>
 
@@ -225,6 +237,33 @@
     </div>
   </div>
 
+  <!-- MODALE CONNETTI TELEFONI (QR CODE OFFLINE) -->
+  <div id="connect-modal" role="dialog" aria-modal="true" aria-label="Connetti smartphone delle squadre" data-backdrop-close="connect-modal" class="fixed inset-0 z-[130] hidden items-center justify-center bg-[#040712]/88 backdrop-blur-md p-4">
+    <div class="relative w-full max-w-2xl bg-[#111834] border-2 border-[#f5c869] rounded-3xl p-5 sm:p-6 shadow-2xl">
+      <button id="connect-close" type="button" aria-label="Chiudi QR Code" class="btn-tv absolute top-3.5 right-3.5 bg-[#070b1a] border border-[#f5c869]/60 text-amber-200 font-black w-10 h-10 rounded-xl flex items-center justify-center">
+        <span data-icon="x" data-icon-class="w-5 h-5"></span>
+      </button>
+      <h2 class="text-2xl font-black gold-text mb-1 flex items-center gap-2">
+        <span data-icon="qr-code" data-icon-class="w-6 h-6 text-[#f5c869]"></span>
+        <span>Connetti gli Smartphone</span>
+      </h2>
+      <p class="text-sm text-slate-200 mb-4">Inquadrate il QR Code col telefono (stesso Wi-Fi di casa) oppure digitate l’indirizzo qui sotto.</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 items-center">
+        <div class="flex flex-col items-center gap-3">
+          <div id="connect-qr-box" class="qr-frame w-52 h-52 rounded-2xl bg-[#fef08a] p-2 shadow-2xl flex items-center justify-center"></div>
+          <div id="connect-url-text" class="text-sm sm:text-base font-black text-[#fef08a] bg-[#070b1a] border border-[#f5c869]/60 rounded-xl px-3.5 py-2 break-all text-center w-full"></div>
+        </div>
+        <div class="space-y-3">
+          <div class="text-xs font-black uppercase tracking-wider text-amber-300">Dispositivi collegati per squadra</div>
+          <div id="connect-teams-status" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+          <p class="text-xs text-slate-300 bg-[#070b1a]/70 border border-white/10 rounded-xl p-2.5 leading-snug">
+            Se i telefoni non aprono la pagina, eseguite <strong>APRI-FIREWALL.bat</strong> come Amministratore su questo PC.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- SCRIPTS ORDINATI (100% offline, compatibile file://) -->
   <script defer src="js/config.js"></script>
   <script defer src="js/icons.js"></script>
@@ -234,6 +273,7 @@
   <script defer src="js/core/audio.js"></script>
   <script defer src="js/core/fireworks.js"></script>
   <script defer src="js/core/state.js"></script>
+  <script defer src="js/core/net.js"></script>
   <script defer src="js/games/larino.js"></script>
   <script defer src="js/games/grapes.js"></script>
   <script defer src="js/games/lentils.js"></script>
@@ -241,6 +281,7 @@
   <script defer src="js/games/hangman.js"></script>
   <script defer src="js/games/registry.js"></script>
   <script defer src="js/ui/lightbox.js"></script>
+  <script defer src="js/ui/connect-modal.js"></script>
   <script defer src="js/ui/wheel.js"></script>
   <script defer src="js/ui/scoreboard.js"></script>
   <script defer src="js/ui/teams-modal.js"></script>

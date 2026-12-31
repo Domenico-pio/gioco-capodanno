@@ -5,12 +5,24 @@
   V.openSelectedSliceChallenge = function () {
     var s = V.state;
     if (s.selectedSliceId === null) return;
+    if (V.Net && V.Net.isConnected()) {
+      V.Net.send('open_selected_slice');
+      return;
+    }
     var sl = V.WHEEL_SLICES[s.selectedSliceId - 1];
     if (!sl) return;
     V.openCategoryChallenge(sl.category);
   };
 
   V.openCategoryChallenge = function (catId) {
+    if (V.Net && V.Net.isConnected()) {
+      if (!V.Net.canActLocally()) {
+        V.showToast('È il turno di ' + V.getCurrentActorLabel() + '!');
+        return;
+      }
+      V.Net.send('open_category', { category: catId });
+      return;
+    }
     var ch = V.drawChallengeFromCategory(catId);
     if (!ch) return;
     var s = V.state;
@@ -52,14 +64,20 @@
   };
 
   V.closeChallenge = function () {
+    if (V.Net && V.Net.isConnected() && V.Net.canActLocally() && V.state.activeChallenge) {
+      V.Net.send('close_challenge');
+    }
     var s = V.state;
-    if (s.grapeChewTimer) {
-      clearTimeout(s.grapeChewTimer);
-      s.grapeChewTimer = null;
-      s.grapeChewing = false;
+    if (s.grapeFaceTimer) {
+      clearTimeout(s.grapeFaceTimer);
+      s.grapeFaceTimer = null;
+      s.grapeFaceState = 'idle';
     }
     if (V.Games && V.Games.minigame_lentils && V.Games.minigame_lentils.stop) {
       V.Games.minigame_lentils.stop();
+    }
+    if (V.Games && V.Games.minigame_race && V.Games.minigame_race.stop) {
+      V.Games.minigame_race.stop();
     }
     var modal = document.getElementById('challenge-modal');
     if (modal) {
@@ -78,6 +96,15 @@
     if (ch.type !== 'quiz' && ch.type !== 'foto_storica' && ch.type !== 'intruder') return;
     if (s.activeChallengeResolved || s.modalRevealed) return;
     if (s.quizWrongIndices.indexOf(idx) !== -1) return;
+
+    if (V.Net && V.Net.isConnected()) {
+      if (!V.Net.canActLocally()) {
+        V.showToast('È il turno di ' + V.getCurrentActorLabel() + '!');
+        return;
+      }
+      V.Net.send('select_option', { index: idx });
+      return;
+    }
 
     var chosen = s.shuffledOptions[idx];
     if (!chosen) return;
@@ -123,6 +150,10 @@
     var s = V.state;
     var ch = s.activeChallenge;
     if (!ch || ch.type === 'surprise' || V.isInteractiveMinigame(ch.type)) return;
+    if (V.Net && V.Net.isConnected()) {
+      if (V.Net.isHost()) V.Net.send('mark_result', { isOk: !!isOk });
+      return;
+    }
     if (s.activeChallengeResolved) {
       V.showToast('Sfida già registrata.');
       return;
@@ -149,6 +180,10 @@
     var s = V.state;
     var ch = s.activeChallenge;
     if (!ch || ch.type === 'surprise' || V.isInteractiveMinigame(ch.type)) return;
+    if (V.Net && V.Net.isConnected()) {
+      if (V.Net.isHost()) V.Net.send('reveal_solution');
+      return;
+    }
     if (s.modalRevealed || s.activeChallengeResolved) return;
     s.modalRevealed = true;
     V.sfx.reveal();
@@ -159,6 +194,14 @@
     var s = V.state;
     var ch = s.activeChallenge;
     if (!ch || ch.type !== 'surprise') return;
+    if (V.Net && V.Net.isConnected()) {
+      if (!V.Net.canActLocally()) {
+        V.showToast('È il turno di ' + V.getCurrentActorLabel() + '!');
+        return;
+      }
+      V.Net.send('surprise_action', pickCatId ? { category: pickCatId } : {});
+      return;
+    }
     if (ch.effect === 'choose_category') {
       if (pickCatId && V.CATEGORIES[pickCatId]) {
         s.jollyChooseCategory = false;

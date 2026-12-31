@@ -20,7 +20,7 @@ function checkSyntax(files) {
   for (const f of files) {
     execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' });
   }
-  console.log('[OK] Sintassi JS valida su ' + files.length + ' file.');
+  console.log('[OK] Sintassi JS valida su ' + files.length + ' file (client + server).');
 }
 
 function checkDataAndAntiSpoiler() {
@@ -66,12 +66,25 @@ function checkAssets() {
   if (!fs.existsSync(cssPath)) throw new Error('css/tailwind.css mancante!');
   const css = fs.readFileSync(cssPath, 'utf8');
   if (!css.includes('grid-cols-13')) throw new Error('grid-cols-13 mancante in css/tailwind.css!');
-  console.log('[OK] css/tailwind.css compilato (' + fs.statSync(cssPath).size + ' bytes) con grid-cols-13.');
+  if (!fs.existsSync(path.join(ROOT, 'play.html'))) throw new Error('play.html mancante!');
+
+  /* Controlla che nessun <rect> in js/icons.js abbia perso width o height (bug cilindro) */
+  const iconsCode = fs.readFileSync(path.join(ROOT, 'js', 'icons.js'), 'utf8');
+  const rectMatches = iconsCode.match(/<rect\b[^>]*>/g) || [];
+  for (const r of rectMatches) {
+    if (!/\bwidth=/.test(r) || !/\bheight=/.test(r)) {
+      throw new Error('SVG <rect> senza width/height in js/icons.js: ' + r);
+    }
+  }
+  const { scanImageMap } = require('../server/network');
+  const imgMap = scanImageMap(ROOT);
+  console.log('[OK] css/tailwind.css compilato (' + fs.statSync(cssPath).size + ' bytes) • ' + rectMatches.length + ' <rect> SVG integri • ' + Object.keys(imgMap).length + ' foto reali trovate in img/.');
 }
 
 function checkZeroExternalRuntime() {
   const targets = [
     path.join(ROOT, 'index.html'),
+    path.join(ROOT, 'play.html'),
     path.join(ROOT, 'css', 'tailwind.css'),
     path.join(ROOT, 'css', 'app.css'),
     ...walk(path.join(ROOT, 'js')).filter((f) => f.endsWith('.js'))
@@ -80,7 +93,7 @@ function checkZeroExternalRuntime() {
     /<script[^>]+src=["']https?:/i,
     /<link[^>]+href=["']https?:/i,
     /url\(["']?https?:/i,
-    /\bfetch\s*\(/i,
+    /\bfetch\s*\(\s*["']https?:/i,
     /cdn\.tailwindcss\.com/i,
     /fonts\.googleapis\.com/i,
     /fonts\.gstatic\.com/i
@@ -95,10 +108,13 @@ function checkZeroExternalRuntime() {
   if (violations.length > 0) {
     throw new Error('Dipendenze esterne trovate:\n- ' + violations.join('\n- '));
   }
-  console.log('[OK] Audit 100% offline superato: zero CDN, zero Google Fonts, zero fetch().');
+  console.log('[OK] Audit 100% offline superato: zero CDN, zero Google Fonts, zero fetch esterni.');
 }
 
-const jsFiles = walk(path.join(ROOT, 'js')).filter((f) => f.endsWith('.js'));
+const jsFiles = [
+  ...walk(path.join(ROOT, 'js')).filter((f) => f.endsWith('.js')),
+  ...walk(path.join(ROOT, 'server')).filter((f) => f.endsWith('.js'))
+];
 checkSyntax(jsFiles);
 checkDataAndAntiSpoiler();
 checkAssets();
