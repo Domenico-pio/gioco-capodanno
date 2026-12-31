@@ -1,4 +1,4 @@
-/* Audio procedurale Web Audio API + toggle Mute (protetto da try/catch) */
+/* Audio procedurale Web Audio API + tick ruota + fanfara vittoria */
 (function (V) {
   'use strict';
 
@@ -38,9 +38,8 @@
   };
 
   V.sfx = {
-    click: function () {
-      V.playTone(520, 0.06, 'triangle', 0.05);
-    },
+    click: function () { V.playTone(520, 0.06, 'triangle', 0.05); },
+    tick: function () { V.playTone(760, 0.028, 'square', 0.032); },
     ok: function () {
       V.playTone(587.33, 0.12, 'triangle', 0.09);
       setTimeout(function () { V.playTone(880, 0.2, 'triangle', 0.09); }, 90);
@@ -61,6 +60,12 @@
       V.playTone(280, 0.08, 'sine', 0.1);
       setTimeout(function () { V.playTone(680, 0.14, 'triangle', 0.08); }, 60);
       setTimeout(function () { V.playTone(980, 0.22, 'triangle', 0.07); }, 130);
+    },
+    fanfare: function () {
+      V.playTone(523.25, 0.14, 'triangle', 0.1);
+      setTimeout(function () { V.playTone(659.25, 0.14, 'triangle', 0.1); }, 110);
+      setTimeout(function () { V.playTone(783.99, 0.16, 'triangle', 0.11); }, 220);
+      setTimeout(function () { V.playTone(1046.5, 0.36, 'triangle', 0.11); }, 340);
     },
     note: function (freq) {
       V.playTone(freq || 523.25, 0.18, 'triangle', 0.09);

@@ -1,4 +1,4 @@
-/* Router tastiera gerarchico per il controllo dal divano (senza conflitti) */
+/* Router tastiera gerarchico — ruota, sfide, mini-giochi (incl. keyup Lenticchie) e guardie modali */
 (function (V) {
   'use strict';
 
@@ -8,27 +8,34 @@
   }
 
   V.initKeyboard = function () {
+    document.addEventListener('keyup', function (e) {
+      var ch = V.state.activeChallenge;
+      if (ch && ch.type === 'minigame_lentils' && V.Games.minigame_lentils.onKeyUp) {
+        V.Games.minigame_lentils.onKeyUp(e);
+      }
+    });
+
     document.addEventListener('keydown', function (e) {
-      /* 1. ESC gerarchico a livelli */
+      /* 1. ESC gerarchico in ordine esatto di z-index visivo */
       if (e.key === 'Escape') {
         if (isVisible('lightbox')) { V.closeLightbox(); return; }
-        if (isVisible('challenge-modal')) { V.closeChallenge(); return; }
-        if (isVisible('teams-modal')) { V.closeTeamsModal(); return; }
+        if (isVisible('finish-overlay')) { V.closeFinishCelebration(); return; }
         if (isVisible('confirm-modal')) {
           var cf = document.getElementById('confirm-modal');
           if (cf) { cf.classList.add('hidden'); cf.classList.remove('flex'); }
           return;
         }
-        if (isVisible('finish-overlay')) { V.closeFinishCelebration(); return; }
+        if (isVisible('teams-modal')) { V.closeTeamsModal(); return; }
+        if (isVisible('challenge-modal')) { V.closeChallenge(); return; }
         return;
       }
 
-      /* 2. Ignora se l'utente sta scrivendo in un campo */
+      /* 2. Input di testo */
       var active = document.activeElement;
       var tag = active && active.tagName ? active.tagName.toLowerCase() : '';
       if (tag === 'input' || tag === 'textarea') return;
 
-      /* 3. Blocca comandi di gioco quando un overlay modale superiore è aperto */
+      /* 3. Blocca tutto dietro modali superiori */
       if (isVisible('lightbox')) return;
       if (isVisible('confirm-modal')) return;
       if (isVisible('finish-overlay')) return;
@@ -37,44 +44,42 @@
       var s = V.state;
       var chOpen = isVisible('challenge-modal');
 
-      /* 4. Tabellone attivo (nessun modale aperto) */
+      /* 4. Schermata Ruota */
       if (!chOpen) {
         if (e.key === ' ' || e.key === 'Enter') {
-          /* Anti-doppio-trigger: se un altro bottone o casella ha il focus, lascia agire lui */
-          if (active && active.id !== 'btn-roll' && (tag === 'button' || active.hasAttribute('data-tile'))) {
+          if (active && active.id !== 'btn-spin' && (tag === 'button' || active.hasAttribute('data-open-category'))) {
             return;
           }
           e.preventDefault();
-          V.rollDice();
+          V.spinWheel();
         }
         return;
       }
 
-      /* 5. Modale sfida aperto */
-      var tile = V.TILES[s.activeTileId];
-      if (!tile || tile.type === 'start') return;
+      /* 5. Modale Sfida */
+      var ch = s.activeChallenge;
+      if (!ch) return;
 
-      var game = V.getGameHandler(tile.type);
+      if (ch.type === 'surprise') {
+        if ((e.key === ' ' || e.key === 'Enter') && ch.effect !== 'choose_category') {
+          e.preventDefault();
+          V.triggerSurpriseEffect();
+        }
+        return;
+      }
+
+      var game = V.getGameHandler(ch.type);
       if (game && game.onKey && game.onKey(e)) return;
 
-      if (tile.type !== 'quiz' && tile.type !== 'foto_storica' && tile.type !== 'intruder') {
+      if (ch.type !== 'quiz' && ch.type !== 'foto_storica' && ch.type !== 'intruder') {
         return;
       }
 
-      var locked = !!s.tileStatus[tile.id] || s.modalRevealed;
+      var locked = !!s.activeChallengeResolved || s.modalRevealed;
 
-      if (e.key === 'r' || e.key === 'R') {
-        V.revealChallengeSolution();
-        return;
-      }
-      if (e.key === 'e' || e.key === 'E') {
-        V.markChallengeResult(true);
-        return;
-      }
-      if (e.key === 'x' || e.key === 'X') {
-        V.markChallengeResult(false);
-        return;
-      }
+      if (e.key === 'r' || e.key === 'R') { V.revealChallengeSolution(); return; }
+      if (e.key === 'e' || e.key === 'E') { V.markChallengeResult(true); return; }
+      if (e.key === 'x' || e.key === 'X') { V.markChallengeResult(false); return; }
       if (locked) return;
 
       if (e.key >= '1' && e.key <= '4') {

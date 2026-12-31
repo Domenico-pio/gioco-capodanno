@@ -1,4 +1,4 @@
-/* Store centralizzato, persistenza localStorage, gestione turni e timer */
+/* Store centralizzato Ruota Trivial — obiettivo punti, mazzo anti-ripetizione, bonus x2 */
 (function (V) {
   'use strict';
 
@@ -11,8 +11,7 @@
         id: i,
         name: '',
         icon: CFG.DEFAULT_PAWNS[i] || 'calice',
-        score: 0,
-        pos: 0
+        score: 0
       });
     }
     return list;
@@ -21,25 +20,31 @@
   V.state = {
     mode: 'teams',
     teamCount: 4,
+    targetScore: CFG.DEFAULT_TARGET_SCORE,
     currentTurn: 0,
-    rolling: false,
-    diceTimer: null,
-    pendingTileId: null,
-    moveMode: false,
-    moveTargetTeam: 0,
     soloPawn: 'calice',
-    soloPos: 0,
-    tileStatus: {},
+    soloScore: 0,
+    roundsPlayed: 0,
     teams: makeDefaultTeams(),
-    diceMessage: '',
+    usedPoolIds: {},
+    celebratedWinners: {},
 
-    /* Stato modale sfida corrente */
-    activeTileId: null,
+    /* Stato Ruota */
+    wheelAngle: 0,
+    spinning: false,
+    selectedSliceId: null,
+    statusMessage: '',
+
+    /* Stato Sfida Corrente (estratta dall'archivio) */
+    activeChallenge: null,
+    activeChallengeResolved: false, /* false | 'ok' | 'wrong' */
     modalRevealed: false,
     shuffledOptions: [],
     quizAttempts: 0,
     quizWrongIndices: [],
     focusedOptionIdx: 0,
+    bonusMultiplier: 1,
+    jollyChooseCategory: false,
 
     /* Mini-giochi */
     hmGuessed: [],
@@ -50,7 +55,8 @@
     grapeChewing: false,
     grapeChewTimer: null,
     grapesReplay: false,
-    lentilsCollected: [],
+    lentilsCollectedCount: 0,
+    lentilsTarget: CFG.LENTILS_TARGET,
     lentilsReplay: false,
     raceSteps: 0,
     raceReplay: false
@@ -74,35 +80,16 @@
     return V.getTeamLabel(s.teams[s.currentTurn], s.currentTurn);
   };
 
-  V.allPlayersFinished = function () {
-    var s = V.state;
-    if (s.mode === 'solo') return s.soloPos >= CFG.MAX_TILE;
-    for (var i = 0; i < s.teamCount; i++) {
-      if (s.teams[i].pos < CFG.MAX_TILE) return false;
-    }
-    return true;
-  };
-
-  V.findNextActiveTeam = function (fromIdx) {
-    var s = V.state;
-    for (var step = 1; step <= s.teamCount; step++) {
-      var cand = (fromIdx + step) % s.teamCount;
-      if (s.teams[cand].pos < CFG.MAX_TILE) return cand;
-    }
-    return fromIdx;
-  };
-
   V.clearActiveTimers = function () {
-    if (V.state.diceTimer) {
-      clearInterval(V.state.diceTimer);
-      V.state.diceTimer = null;
-    }
-    V.state.rolling = false;
     if (V.state.grapeChewTimer) {
       clearTimeout(V.state.grapeChewTimer);
       V.state.grapeChewTimer = null;
     }
     V.state.grapeChewing = false;
+    if (V.Games && V.Games.minigame_lentils && V.Games.minigame_lentils.stop) {
+      V.Games.minigame_lentils.stop();
+    }
+    if (V.stopWheelSpin) V.stopWheelSpin();
   };
 
   V.saveState = function () {
@@ -111,37 +98,72 @@
       localStorage.setItem(CFG.STORAGE_KEY, JSON.stringify({
         mode: s.mode,
         teamCount: s.teamCount,
+        targetScore: s.targetScore,
         currentTurn: s.currentTurn,
         soloPawn: s.soloPawn,
-        soloPos: s.soloPos,
-        tileStatus: s.tileStatus,
-        teams: s.teams
+        soloScore: s.soloScore,
+        roundsPlayed: s.roundsPlayed,
+        teams: s.teams,
+        usedPoolIds: s.usedPoolIds,
+        celebratedWinners: s.celebratedWinners,
+        wheelAngle: s.wheelAngle,
+        bonusMultiplier: s.bonusMultiplier,
+        jollyChooseCategory: s.jollyChooseCategory
       }));
     } catch (e) {
-      /* Ignora errori quota/sandbox */
+      /* Sandbox/quota */
     }
   };
 
   V.loadState = function () {
     var s = V.state;
     try {
-      var raw = localStorage.getItem(CFG.STORAGE_KEY) || localStorage.getItem(CFG.LEGACY_STORAGE_KEY);
-      if (!raw) return;
+      var raw = localStorage.getItem(CFG.STORAGE_KEY);
+      if (!raw) {
+        for (var k = 0; k < CFG.LEGACY_STORAGE_KEYS.length; k++) {
+          var leg = localStorage.getItem(CFG.LEGACY_STORAGE_KEYS[k]);
+          if (leg) {
+            var ld = JSON.parse(leg);
+            if (ld.mode === 'solo' || ld.mode === 'teams') s.mode = ld.mode;
+            if (typeof ld.teamCount === 'number' && ld.teamCount >= CFG.MIN_TEAMS && ld.teamCount <= CFG.MAX_TEAMS) {
+              s.teamCount = ld.teamCount;
+            }
+            s.soloPawn = V.normalizePawnId(ld.soloPawn, 'calice');
+            if (Array.isArray(ld.teams)) {
+              for (var j = 0; j < CFG.MAX_TEAMS; j++) {
+                if (ld.teams[j]) {
+                  s.teams[j].name = typeof ld.teams[j].name === 'string'
+                    ? ld.teams[j].name.slice(0, CFG.MAX_TEAM_NAME_LEN)
+                    : '';
+                  s.teams[j].icon = V.normalizePawnId(ld.teams[j].icon, CFG.DEFAULT_PAWNS[j]);
+                }
+              }
+            }
+            break;
+          }
+        }
+        return;
+      }
+
       var d = JSON.parse(raw);
       if (d.mode === 'solo' || d.mode === 'teams') s.mode = d.mode;
       if (typeof d.teamCount === 'number' && d.teamCount >= CFG.MIN_TEAMS && d.teamCount <= CFG.MAX_TEAMS) {
         s.teamCount = d.teamCount;
       }
+      if (typeof d.targetScore === 'number' && CFG.TARGET_SCORE_OPTIONS.indexOf(d.targetScore) !== -1) {
+        s.targetScore = d.targetScore;
+      }
       if (typeof d.currentTurn === 'number') {
         s.currentTurn = Math.max(0, Math.min(s.teamCount - 1, d.currentTurn));
       }
       s.soloPawn = V.normalizePawnId(d.soloPawn, 'calice');
-      if (typeof d.soloPos === 'number') {
-        s.soloPos = Math.max(0, Math.min(CFG.MAX_TILE, d.soloPos));
-      }
-      if (d.tileStatus && typeof d.tileStatus === 'object') {
-        s.tileStatus = d.tileStatus;
-      }
+      if (typeof d.soloScore === 'number') s.soloScore = Math.max(0, d.soloScore);
+      if (typeof d.roundsPlayed === 'number') s.roundsPlayed = Math.max(0, d.roundsPlayed);
+      if (typeof d.wheelAngle === 'number' && isFinite(d.wheelAngle)) s.wheelAngle = d.wheelAngle;
+      if (d.bonusMultiplier === 2) s.bonusMultiplier = 2;
+      if (d.jollyChooseCategory === true) s.jollyChooseCategory = true;
+      if (d.usedPoolIds && typeof d.usedPoolIds === 'object') s.usedPoolIds = d.usedPoolIds;
+      if (d.celebratedWinners && typeof d.celebratedWinners === 'object') s.celebratedWinners = d.celebratedWinners;
       if (Array.isArray(d.teams)) {
         for (var i = 0; i < CFG.MAX_TEAMS; i++) {
           if (d.teams[i]) {
@@ -150,55 +172,95 @@
               : '';
             s.teams[i].icon = V.normalizePawnId(d.teams[i].icon, CFG.DEFAULT_PAWNS[i]);
             s.teams[i].score = typeof d.teams[i].score === 'number' ? Math.max(0, d.teams[i].score) : 0;
-            s.teams[i].pos = typeof d.teams[i].pos === 'number'
-              ? Math.max(0, Math.min(CFG.MAX_TILE, d.teams[i].pos))
-              : 0;
           }
         }
       }
     } catch (e) {
-      /* Ignora JSON corrotto o sandbox */
+      /* Ignora JSON corrotto */
     }
   };
 
-  V.setDefaultDiceMessage = function () {
+  V.setDefaultStatusMessage = function () {
     var s = V.state;
-    if (V.allPlayersFinished()) {
-      s.diceMessage = 'Tutti hanno raggiunto il 2027! Rivedi i fuochi o inizia una Nuova Partita.';
-    } else if (s.pendingTileId !== null) {
-      s.diceMessage = 'Casella #' + s.pendingTileId + ' pronta! Cliccala o premi Spazio per aprire la sfida.';
+    if (s.selectedSliceId !== null) {
+      var sl = V.WHEEL_SLICES[s.selectedSliceId - 1];
+      var cat = sl ? V.CATEGORIES[sl.category] : null;
+      s.statusMessage = 'Spicchio #' + s.selectedSliceId + ' (' + (cat ? cat.shortLabel : '') + ') pronto! Premi Apri Sfida o Spazio.';
+    } else if (s.jollyChooseCategory) {
+      s.statusMessage = 'JOLLY attivo! Scegli la categoria nella legenda o gira la ruota.';
+    } else if (s.bonusMultiplier > 1) {
+      s.statusMessage = 'BONUS ×2 attivo! La prossima sfida vinta vale doppio.';
     } else {
-      s.diceMessage = 'Tocca a ' + V.getCurrentActorLabel() + ': premi Spazio o Lancia il Dado • Trascina le pedine per spostarle';
+      s.statusMessage = 'Tocca a ' + V.getCurrentActorLabel() + ': premi Spazio o Gira la Ruota!';
     }
   };
 
-  V.advanceTurnAfterAnswer = function () {
+  V.checkTargetReached = function () {
     var s = V.state;
-    if (s.mode === 'teams' && !V.allPlayersFinished()) {
-      s.currentTurn = V.findNextActiveTeam(s.currentTurn);
+    if (s.targetScore <= 0) return null;
+    if (s.mode === 'solo') {
+      if (s.soloScore >= s.targetScore && !s.celebratedWinners.solo) {
+        s.celebratedWinners.solo = true;
+        return 'Obiettivo ' + s.targetScore + ' sfide completato!';
+      }
+      return null;
     }
-    s.pendingTileId = null;
-    V.setDefaultDiceMessage();
+    var idx = s.currentTurn;
+    if (s.teams[idx].score >= s.targetScore && !s.celebratedWinners[idx]) {
+      s.celebratedWinners[idx] = true;
+      return 'Vince ' + V.getTeamLabel(s.teams[idx], idx) + ' (' + s.teams[idx].score + ' pt)!';
+    }
+    return null;
+  };
+
+  /* Assegna punti rispettando Bonus x2 e controlla obiettivo vittoria */
+  V.awardPoints = function (basePoints) {
+    var s = V.state;
+    var mult = s.bonusMultiplier || 1;
+    var pts = basePoints * mult;
+    s.bonusMultiplier = 1;
+
+    if (s.mode === 'teams') {
+      s.teams[s.currentTurn].score += pts;
+    } else {
+      s.soloScore += pts;
+    }
+
+    var winnerSub = V.checkTargetReached();
+    if (winnerSub) {
+      setTimeout(function () {
+        V.triggerFinishCelebration(winnerSub);
+      }, 900);
+    }
+    return pts;
+  };
+
+  V.advanceTurn = function (keepSameTeam) {
+    var s = V.state;
+    if (!keepSameTeam && s.mode === 'teams') {
+      s.currentTurn = (s.currentTurn + 1) % s.teamCount;
+    }
+    s.selectedSliceId = null;
+    s.roundsPlayed += 1;
+    V.setDefaultStatusMessage();
     V.saveState();
     if (V.renderAll) V.renderAll();
   };
 
-  /* Completa una sfida mini-gioco assegnando il punto solo la prima volta */
-  V.completeMinigameOnce = function (tileId, successMsg) {
+  V.completeActiveMinigame = function (successMsg) {
     var s = V.state;
-    var firstTime = !s.tileStatus[tileId];
-    if (firstTime) {
-      s.tileStatus[tileId] = 'ok';
+    if (!s.activeChallengeResolved) {
+      s.activeChallengeResolved = 'ok';
       s.modalRevealed = true;
-      if (s.mode === 'teams') {
-        s.teams[s.currentTurn].score += 1;
-      }
+      var pts = V.awardPoints(1);
       V.sfx.ok();
       setTimeout(function () { V.sfx.pop(); }, 180);
       V.launchFireworks(4);
-      var suffix = s.mode === 'teams' ? ' (+1 punto)' : '!';
+      var suffix = s.mode === 'teams'
+        ? (pts > 1 ? ' (+' + pts + ' punti BONUS ×2!)' : ' (+1 punto)')
+        : '!';
       V.showToast(successMsg + suffix);
-      V.advanceTurnAfterAnswer();
+      V.advanceTurn(false);
     } else {
       V.sfx.ok();
       V.launchFireworks(3);
@@ -209,22 +271,25 @@
   V.resetGame = function () {
     var s = V.state;
     V.clearActiveTimers();
-    s.soloPos = 0;
-    s.pendingTileId = null;
-    s.tileStatus = {};
     s.currentTurn = 0;
-    s.moveMode = false;
-    s.activeTileId = null;
+    s.soloScore = 0;
+    s.roundsPlayed = 0;
+    s.selectedSliceId = null;
+    s.activeChallenge = null;
+    s.activeChallengeResolved = false;
+    s.usedPoolIds = {};
+    s.celebratedWinners = {};
+    s.bonusMultiplier = 1;
+    s.jollyChooseCategory = false;
     for (var i = 0; i < s.teams.length; i++) {
-      s.teams[i].pos = 0;
       s.teams[i].score = 0;
     }
-    V.setDefaultDiceMessage();
+    V.setDefaultStatusMessage();
     V.saveState();
     if (V.closeChallenge) V.closeChallenge();
     if (V.closeFinishCelebration) V.closeFinishCelebration();
     V.sfx.ok();
     if (V.renderAll) V.renderAll();
-    V.showToast('Nuova partita iniziata! Tutti alla casella 0.');
+    V.showToast('Nuova partita iniziata! Tutti a 0 punti.');
   };
 })(window.Veglione = window.Veglione || {});

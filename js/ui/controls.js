@@ -1,4 +1,4 @@
-/* Header, Turn Bar, Dado sicuro, Sposta Pedina, Toast, Countdown & Fullscreen */
+/* Pannello Turno, Barra Progresso 2027, Bottone Gira/Apri, Legenda Categorie, Toast, Countdown & Fullscreen */
 (function (V) {
   'use strict';
 
@@ -14,167 +14,133 @@
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
       el.style.opacity = '0';
-    }, 2800);
+    }, 2900);
   };
 
-  V.renderTurnBar = function () {
+  V.renderTurnPanel = function () {
     var s = V.state;
     var lbl = document.getElementById('turn-label');
-    var status = document.getElementById('dice-status');
-    var diceText = document.getElementById('dice-btn-text');
-    var rollBtn = document.getElementById('btn-roll');
+    var status = document.getElementById('spin-status');
+    var progWrap = document.getElementById('turn-progress-wrap');
+    var bonusWrap = document.getElementById('bonus-badges');
+    var spinBtn = document.getElementById('btn-spin');
+    var spinText = document.getElementById('spin-btn-text');
+    var extractedCard = document.getElementById('extracted-slice-card');
 
     if (lbl) {
       if (s.mode === 'solo') {
-        lbl.innerHTML = '<span class="w-7 h-7 rounded-full bg-[#070b1a] border border-[#f5c869] p-1 inline-flex items-center justify-center shrink-0">'
+        lbl.innerHTML = '<span class="w-9 h-9 rounded-full bg-[#070b1a] border-2 border-[#f5c869] p-1.5 inline-flex items-center justify-center shrink-0">'
           + V.pawnIcon(s.soloPawn, 'w-full h-full') + '</span>'
-          + '<span class="ellipsis-text">Famiglia (Casella ' + s.soloPos + ')</span>';
+          + '<span class="ellipsis-text">Famiglia</span>';
       } else {
         var t = s.teams[s.currentTurn];
-        lbl.innerHTML = '<span class="w-7 h-7 rounded-full bg-[#070b1a] border border-[#f5c869] p-1 inline-flex items-center justify-center shrink-0">'
+        lbl.innerHTML = '<span class="w-9 h-9 rounded-full bg-[#070b1a] border-2 border-[#f5c869] p-1.5 inline-flex items-center justify-center shrink-0">'
           + V.pawnIcon(t.icon, 'w-full h-full') + '</span>'
-          + '<span class="ellipsis-text">' + V.esc(V.getTeamLabel(t, s.currentTurn)) + ' (Casella ' + t.pos + ')</span>';
+          + '<span class="ellipsis-text">' + V.esc(V.getTeamLabel(t, s.currentTurn)) + '</span>';
       }
+    }
+
+    if (progWrap) {
+      var curScore = s.mode === 'solo' ? s.soloScore : s.teams[s.currentTurn].score;
+      var target = s.targetScore;
+      if (target > 0) {
+        var pct = Math.min(100, Math.round((curScore / target) * 100));
+        var unit = s.mode === 'solo' ? 'sfide vinte' : 'pt';
+        progWrap.innerHTML = '<div class="flex items-center justify-between text-xs font-bold text-amber-200 mb-1">'
+          + '<span>Obiettivo 2027</span>'
+          + '<span class="font-black text-[#fef08a]">' + curScore + ' / ' + target + ' ' + unit + '</span></div>'
+          + '<div class="w-full h-2.5 rounded-full bg-[#070b1a] border border-[#d4a63f]/40 overflow-hidden">'
+          + '<div class="h-full rounded-full bg-gradient-to-r from-[#d4a63f] via-[#f5c869] to-[#fef08a] transition-all duration-300" style="width:' + pct + '%"></div></div>';
+      } else {
+        progWrap.innerHTML = '<div class="text-xs font-bold text-amber-200 flex items-center justify-between">'
+          + '<span>Modalità Partita Libera</span>'
+          + '<span class="text-[#fef08a] font-black">Sfide giocate: ' + s.roundsPlayed + '</span></div>';
+      }
+    }
+
+    if (bonusWrap) {
+      var badges = '';
+      if (s.bonusMultiplier > 1) {
+        badges += '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-pink-700/80 border border-pink-300 text-white text-xs font-black">'
+          + V.icon('zap', 'w-3.5 h-3.5') + ' BONUS ×2 ATTIVO</span>';
+      }
+      if (s.jollyChooseCategory) {
+        badges += '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-600/80 border border-[#fef08a] text-white text-xs font-black">'
+          + V.icon('sparkles', 'w-3.5 h-3.5') + ' JOLLY: Scegli Categoria!</span>';
+      }
+      bonusWrap.innerHTML = badges;
+      bonusWrap.classList.toggle('hidden', badges === '');
     }
 
     if (status) {
-      if (!s.diceMessage) V.setDefaultDiceMessage();
-      status.textContent = s.diceMessage;
+      if (!s.statusMessage) V.setDefaultStatusMessage();
+      status.textContent = s.statusMessage;
     }
 
-    if (diceText && !s.rolling) {
-      if (s.pendingTileId !== null) {
-        diceText.textContent = 'Apri Casella #' + s.pendingTileId;
-        if (rollBtn) rollBtn.className = 'btn-tv inline-flex items-center gap-2 bg-gradient-to-r from-[#fef08a] to-[#f5c869] ring-2 ring-white text-[#070b1a] font-black text-base sm:text-lg px-5 py-2.5 rounded-2xl shadow-xl';
-      } else if (V.allPlayersFinished()) {
-        diceText.textContent = 'Rivedi Fuochi 2027';
-        if (rollBtn) rollBtn.className = 'btn-tv inline-flex items-center gap-2 bg-gradient-to-r from-[#f5c869] to-[#d4a63f] text-[#070b1a] font-black text-base sm:text-lg px-5 py-2.5 rounded-2xl shadow-xl';
+    if (spinBtn && spinText) {
+      if (s.spinning) {
+        spinBtn.disabled = true;
+        spinText.textContent = 'La ruota gira...';
+        spinBtn.className = 'btn-tv w-full inline-flex items-center justify-center gap-2 bg-[#1e293b] border-2 border-[#f5c869]/50 text-amber-200 font-black text-lg px-5 py-3.5 rounded-2xl opacity-85';
+      } else if (s.selectedSliceId !== null) {
+        var sl = V.WHEEL_SLICES[s.selectedSliceId - 1];
+        var cat = sl ? V.CATEGORIES[sl.category] : null;
+        spinBtn.disabled = false;
+        spinText.textContent = 'Apri Sfida · ' + (cat ? cat.shortLabel : '');
+        spinBtn.className = 'btn-tv pulse-cta w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-[#fef08a] to-[#f5c869] ring-2 ring-white text-[#070b1a] font-black text-lg px-5 py-3.5 rounded-2xl shadow-2xl';
       } else {
-        diceText.textContent = 'Lancia il Dado';
-        if (rollBtn) rollBtn.className = 'btn-tv inline-flex items-center gap-2 bg-gradient-to-r from-[#f5c869] to-[#d4a63f] text-[#070b1a] font-black text-base sm:text-lg px-5 py-2.5 rounded-2xl shadow-xl';
+        spinBtn.disabled = false;
+        spinText.textContent = 'Gira la Ruota (Spazio)';
+        spinBtn.className = 'btn-tv w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-[#f5c869] to-[#d4a63f] text-[#070b1a] font-black text-lg px-5 py-3.5 rounded-2xl shadow-xl';
+      }
+    }
+
+    if (extractedCard) {
+      if (s.selectedSliceId !== null) {
+        var esl = V.WHEEL_SLICES[s.selectedSliceId - 1];
+        var ecat = esl ? V.CATEGORIES[esl.category] : null;
+        if (ecat) {
+          extractedCard.classList.remove('hidden');
+          extractedCard.className = 'flex items-center gap-3 rounded-2xl p-3 border-2 ' + ecat.borderCls + ' ' + ecat.badgeBgCls;
+          extractedCard.innerHTML = '<span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background:' + ecat.sliceColor + ';">'
+            + V.icon(ecat.icon, 'w-5 h-5 text-white') + '</span>'
+            + '<div class="min-w-0">'
+            + '<div class="text-[11px] uppercase tracking-wider font-black ' + ecat.textCls + '">Spicchio #' + esl.id + ' estratto</div>'
+            + '<div class="text-base font-black text-white ellipsis-text">' + V.esc(ecat.label) + '</div>'
+            + '</div>';
+        }
+      } else {
+        extractedCard.classList.add('hidden');
+        extractedCard.innerHTML = '';
       }
     }
   };
 
-  V.renderMoveBar = function () {
-    var bar = document.getElementById('move-bar');
-    var pills = document.getElementById('move-pawn-pills');
-    var hdrBtn = document.getElementById('btn-move-mode-header');
-    if (!bar || !pills) return;
-    var s = V.state;
-
-    if (!s.moveMode) {
-      bar.classList.add('hidden');
-      if (hdrBtn) {
-        hdrBtn.innerHTML = V.icon('hand', 'w-4 h-4') + '<span>Sposta</span>';
-        hdrBtn.className = 'btn-tv inline-flex items-center gap-1.5 bg-[#111834] border border-[#f5c869]/65 text-amber-200 font-bold text-xs sm:text-sm px-2.5 py-1.5 rounded-xl';
-      }
-      return;
-    }
-    bar.classList.remove('hidden');
-    if (hdrBtn) {
-      hdrBtn.innerHTML = V.icon('check', 'w-4 h-4') + '<span>Fine</span>';
-      hdrBtn.className = 'btn-tv inline-flex items-center gap-1.5 bg-[#f5c869] border border-white text-[#070b1a] font-black text-xs sm:text-sm px-2.5 py-1.5 rounded-xl';
-    }
-
-    if (s.mode === 'solo') {
-      pills.innerHTML = '<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#f5c869] text-[#070b1a] font-black text-xs">'
-        + V.pawnIcon(s.soloPawn, 'w-4 h-4') + ' Famiglia</span>';
-      return;
-    }
-
-    var html = '';
-    for (var i = 0; i < s.teamCount; i++) {
-      var t = s.teams[i];
-      var active = s.moveTargetTeam === i;
-      html += '<button type="button" data-pick-move="' + i + '" class="btn-tv inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl font-black text-xs border '
-        + (active ? 'bg-[#f5c869] text-[#070b1a] border-white' : 'bg-[#070b1a] text-amber-100 border-[#d4a63f]/40') + '">'
-        + V.pawnIcon(t.icon, 'w-4 h-4') + '<span>' + V.esc(V.getTeamLabel(t, i)) + '</span></button>';
-    }
-    pills.innerHTML = html;
+  V.renderLegend = function () {
+    var box = document.getElementById('category-legend');
+    if (!box) return;
+    box.innerHTML = V.CATEGORY_ORDER.map(function (cid) {
+      var cat = V.CATEGORIES[cid];
+      var stats = V.getCategoryPoolStats(cid);
+      return '<button type="button" data-open-category="' + cid + '"'
+        + ' title="Pesca subito una sfida randomica da: ' + V.esc(cat.label) + '"'
+        + ' class="btn-tv flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border '
+        + cat.borderCls + ' ' + cat.badgeBgCls + ' text-left min-w-0">'
+        + '<span class="flex items-center gap-1.5 min-w-0">'
+        + '<span class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0" style="background:' + cat.sliceColor + ';">'
+        + V.icon(cat.icon, 'w-3.5 h-3.5 text-white') + '</span>'
+        + '<span class="text-xs font-extrabold text-white ellipsis-text">' + V.esc(cat.shortLabel) + '</span>'
+        + '</span>'
+        + '<span class="text-[11px] font-black text-amber-200/90 tabular-nums shrink-0">' + stats.remaining + '/' + stats.total + '</span>'
+        + '</button>';
+    }).join('');
   };
 
   V.renderAll = function () {
-    V.renderTurnBar();
-    V.renderMoveBar();
-    V.renderBoard();
+    V.renderWheel();
+    V.renderTurnPanel();
+    V.renderLegend();
     V.renderScoreboard();
-  };
-
-  V.rollDice = function () {
-    var s = V.state;
-    if (s.rolling) return;
-
-    /* Se c'è una casella in attesa, aprila invece di rilanciare */
-    if (s.pendingTileId !== null) {
-      V.openChallenge(s.pendingTileId);
-      return;
-    }
-
-    /* Se tutti sono al 2027, riapri la celebrazione */
-    if (V.allPlayersFinished()) {
-      V.triggerFinishCelebration();
-      return;
-    }
-
-    /* Se la squadra corrente è già al 27, passa alla prossima attiva */
-    if (s.mode === 'teams' && s.teams[s.currentTurn].pos >= V.CONFIG.MAX_TILE) {
-      s.currentTurn = V.findNextActiveTeam(s.currentTurn);
-    }
-
-    s.rolling = true;
-    V.sfx.click();
-    var diceIconEl = document.getElementById('dice-icon-wrap');
-    var diceText = document.getElementById('dice-btn-text');
-    if (diceIconEl) {
-      diceIconEl.classList.remove('dice-rolling');
-      void diceIconEl.offsetWidth;
-      diceIconEl.classList.add('dice-rolling');
-    }
-
-    var roll = Math.floor(Math.random() * 6) + 1;
-    var startPos = s.mode === 'solo' ? s.soloPos : s.teams[s.currentTurn].pos;
-    var overshoot = startPos + roll > V.CONFIG.MAX_TILE;
-
-    if (diceText) diceText.textContent = 'Uscito ' + roll + '!';
-    s.diceMessage = overshoot ? 'Uscito ' + roll + '! Arrivo diretto al 2027!' : 'Uscito ' + roll + '! Avanzamento in corso...';
-    V.renderTurnBar();
-
-    var stepsLeft = roll;
-    s.diceTimer = setInterval(function () {
-      var currentPos = s.mode === 'solo' ? s.soloPos : s.teams[s.currentTurn].pos;
-      if (currentPos >= V.CONFIG.MAX_TILE || stepsLeft <= 0) {
-        clearInterval(s.diceTimer);
-        s.diceTimer = null;
-        s.rolling = false;
-
-        if (currentPos === V.CONFIG.MAX_TILE) {
-          s.pendingTileId = null;
-          if (s.mode === 'teams' && !V.allPlayersFinished()) {
-            s.currentTurn = V.findNextActiveTeam(s.currentTurn);
-          }
-          V.setDefaultDiceMessage();
-          V.saveState();
-          V.renderAll();
-          V.showToast('Arrivo diretto al 2027! Buon 2027!');
-          V.triggerFinishCelebration();
-        } else {
-          s.pendingTileId = currentPos;
-          V.setDefaultDiceMessage();
-          V.saveState();
-          V.renderAll();
-          V.sfx.pop();
-        }
-        return;
-      }
-      var nextPos = Math.min(V.CONFIG.MAX_TILE, currentPos + 1);
-      if (s.mode === 'solo') s.soloPos = nextPos;
-      else s.teams[s.currentTurn].pos = nextPos;
-      V.sfx.click();
-      V.renderBoard();
-      V.renderTurnBar();
-      stepsLeft -= 1;
-    }, 170);
   };
 
   V.updateFullscreenButton = function () {
@@ -204,7 +170,7 @@
       }
       if (hadPositiveCountdown && !V.midnightCelebrated) {
         V.midnightCelebrated = true;
-        V.triggerFinishCelebration();
+        V.triggerFinishCelebration('È mezzanotte! Felice 2027 a tutti!');
       }
       return;
     }

@@ -1,32 +1,28 @@
-/* Mini-Gioco: I 12 Chicchi d'Uva (indice reale cliccato, timer pulito, auto-complete) */
+/* Mini-Gioco: I 12 Chicchi d'Uva (indice reale cliccato, timer pulito, rigiocabile) */
 (function (V) {
   'use strict';
 
   function renderFaceSVG(isChewing, done) {
     var mouthClass = isChewing ? 'mouth-chewing' : '';
     var faceClass = isChewing ? 'face-chewing' : '';
-    return '<svg viewBox="0 0 300 210" class="w-48 h-36 mx-auto" xmlns="http://www.w3.org/2000/svg">'
+    return '<svg viewBox="0 0 300 205" class="w-48 h-36 mx-auto" xmlns="http://www.w3.org/2000/svg">'
       + '<g class="' + faceClass + '">'
-      + '<circle cx="150" cy="112" r="74" fill="#fde68a" stroke="#d97706" stroke-width="5"/>'
-      + '<ellipse cx="106" cy="122" rx="14" ry="8" fill="#fda4af" opacity="0.65"/>'
-      + '<ellipse cx="194" cy="122" rx="14" ry="8" fill="#fda4af" opacity="0.65"/>'
-      + '<circle cx="122" cy="94" r="9" fill="#0f172a"/>'
-      + '<circle cx="178" cy="94" r="9" fill="#0f172a"/>'
-      + '<circle cx="125" cy="91" r="3" fill="#ffffff"/>'
-      + '<circle cx="181" cy="91" r="3" fill="#ffffff"/>'
+      + '<circle cx="150" cy="110" r="72" fill="#fde68a" stroke="#d97706" stroke-width="5"/>'
+      + '<ellipse cx="106" cy="120" rx="14" ry="8" fill="#fda4af" opacity="0.65"/>'
+      + '<ellipse cx="194" cy="120" rx="14" ry="8" fill="#fda4af" opacity="0.65"/>'
+      + '<circle cx="122" cy="92" r="9" fill="#0f172a"/><circle cx="178" cy="92" r="9" fill="#0f172a"/>'
+      + '<circle cx="125" cy="89" r="3" fill="#ffffff"/><circle cx="181" cy="89" r="3" fill="#ffffff"/>'
       + (done
-          ? '<path d="M114 136 Q150 172 186 136 Z" fill="#b91c1c" stroke="#7f1d1d" stroke-width="3"/>'
-          : '<g class="' + mouthClass + '"><ellipse cx="150" cy="148" rx="28" ry="16" fill="#991b1b" stroke="#7f1d1d" stroke-width="3"/><ellipse cx="150" cy="154" rx="16" ry="7" fill="#fb7185"/></g>')
-      + '<path d="M98 60 L150 16 L202 60 Z" fill="#7c3aed" stroke="#f5c869" stroke-width="3"/>'
-      + '<circle cx="150" cy="16" r="7" fill="#fef08a"/>'
-      + '</g></svg>';
+          ? '<path d="M114 134 Q150 170 186 134 Z" fill="#b91c1c" stroke="#7f1d1d" stroke-width="3"/>'
+          : '<g class="' + mouthClass + '"><ellipse cx="150" cy="146" rx="28" ry="16" fill="#991b1b" stroke="#7f1d1d" stroke-width="3"/><ellipse cx="150" cy="152" rx="16" ry="7" fill="#fb7185"/></g>')
+      + '<path d="M98 58 L150 14 L202 58 Z" fill="#7c3aed" stroke="#f5c869" stroke-width="3"/>'
+      + '<circle cx="150" cy="14" r="7" fill="#fef08a"/></g></svg>';
   }
 
   V.Games = V.Games || {};
   V.Games.minigame_grapes = {
-    init: function (tile) {
-      var done = V.state.tileStatus[tile.id] === 'ok';
-      V.state.grapesEatenIds = done ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] : [];
+    init: function () {
+      V.state.grapesEatenIds = [];
       V.state.grapeChewing = false;
       V.state.grapesReplay = false;
       if (V.state.grapeChewTimer) {
@@ -35,29 +31,20 @@
       }
     },
     replay: function () {
-      V.state.grapesEatenIds = [];
-      V.state.grapeChewing = false;
+      this.init();
       V.state.grapesReplay = true;
-      if (V.state.grapeChewTimer) {
-        clearTimeout(V.state.grapeChewTimer);
-        V.state.grapeChewTimer = null;
-      }
       V.sfx.click();
       V.renderChallengeBody();
     },
     eat: function (idx) {
       var s = V.state;
-      var tile = V.TILES[s.activeTileId];
-      if (!tile || tile.type !== 'minigame_grapes') return;
-      if (s.grapesEatenIds.length >= 12) return;
+      var ch = s.activeChallenge;
+      if (!ch || ch.type !== 'minigame_grapes' || s.grapesEatenIds.length >= 12) return;
 
       var target = typeof idx === 'number' ? idx : -1;
       if (target < 0 || target > 11 || s.grapesEatenIds.indexOf(target) !== -1) {
         for (var i = 0; i < 12; i++) {
-          if (s.grapesEatenIds.indexOf(i) === -1) {
-            target = i;
-            break;
-          }
+          if (s.grapesEatenIds.indexOf(i) === -1) { target = i; break; }
         }
       }
       if (target < 0) return;
@@ -70,13 +57,13 @@
       s.grapeChewTimer = setTimeout(function () {
         s.grapeChewing = false;
         s.grapeChewTimer = null;
-        if (s.activeTileId !== null && V.TILES[s.activeTileId] && V.TILES[s.activeTileId].type === 'minigame_grapes') {
+        if (s.activeChallenge && s.activeChallenge.type === 'minigame_grapes') {
           V.renderChallengeBody();
         }
       }, 650);
 
       if (s.grapesEatenIds.length === 12) {
-        V.completeMinigameOnce(tile.id, '12/12 chicchi d’uva! Buon 2027 fortunatissimo!');
+        V.completeActiveMinigame('12/12 chicchi d’uva! Buon 2027 fortunatissimo!');
       }
       V.renderChallengeBody();
     },

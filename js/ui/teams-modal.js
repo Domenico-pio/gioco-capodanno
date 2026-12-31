@@ -1,9 +1,10 @@
-/* Modale configurazione Squadre & Pedine (maxlength + avviso pedine duplicate) */
+/* Modale Squadre, Pedine & Obiettivo Punti configurabile (8 / 10 / 15 / Partita Libera) */
 (function (V) {
   'use strict';
 
   var draftMode = 'teams';
   var draftCount = 4;
+  var draftTargetScore = V.CONFIG.DEFAULT_TARGET_SCORE;
   var draftSoloPawn = 'calice';
   var draftNames = ['', '', '', '', '', ''];
   var draftIcons = V.CONFIG.DEFAULT_PAWNS.slice();
@@ -21,6 +22,7 @@
     var s = V.state;
     draftMode = s.mode;
     draftCount = s.teamCount;
+    draftTargetScore = s.targetScore;
     draftSoloPawn = s.soloPawn;
     draftNames = s.teams.map(function (t) { return t.name || ''; });
     draftIcons = s.teams.map(function (t, i) { return t.icon || V.CONFIG.DEFAULT_PAWNS[i]; });
@@ -57,6 +59,17 @@
       soloBtn.className = 'btn-tv p-3.5 rounded-2xl border-2 text-left bg-[#070b1a] border-[#d4a63f]/35 text-white';
       soloSec.classList.add('hidden');
       teamsSec.classList.remove('hidden');
+    }
+
+    var targetBtns = document.getElementById('target-score-btns');
+    if (targetBtns) {
+      targetBtns.innerHTML = V.CONFIG.TARGET_SCORE_OPTIONS.map(function (val) {
+        var lbl = val === 0 ? 'Partita Libera' : (val + ' punti');
+        var active = draftTargetScore === val;
+        return '<button type="button" data-target-score="' + val + '" class="btn-tv px-3.5 py-2 rounded-xl font-black text-sm border '
+          + (active ? 'bg-[#f5c869] text-[#070b1a] border-white' : 'bg-[#070b1a] text-white border-[#d4a63f]/35') + '">'
+          + lbl + '</button>';
+      }).join('');
     }
 
     var soloList = document.getElementById('solo-pawn-list');
@@ -123,6 +136,7 @@
     if (el.id === 'teams-close' || el.id === 'teams-cancel') { V.closeTeamsModal(); return true; }
     if (el.id === 'mode-solo-btn') { draftMode = 'solo'; V.sfx.click(); V.renderTeamsModal(); return true; }
     if (el.id === 'mode-teams-btn') { draftMode = 'teams'; V.sfx.click(); V.renderTeamsModal(); return true; }
+    if (el.hasAttribute('data-target-score')) { draftTargetScore = parseInt(el.getAttribute('data-target-score'), 10); V.sfx.click(); V.renderTeamsModal(); return true; }
     if (el.hasAttribute('data-solo-pawn')) { draftSoloPawn = el.getAttribute('data-solo-pawn'); V.sfx.click(); V.renderTeamsModal(); return true; }
     if (el.hasAttribute('data-team-count')) { draftCount = parseInt(el.getAttribute('data-team-count'), 10); V.sfx.click(); V.renderTeamsModal(); return true; }
     if (el.hasAttribute('data-icon-team')) {
@@ -133,19 +147,19 @@
       var s = V.state;
       s.mode = draftMode;
       s.teamCount = draftCount;
+      s.targetScore = draftTargetScore;
       s.soloPawn = draftSoloPawn;
       if (s.currentTurn >= s.teamCount) s.currentTurn = 0;
-      if (s.moveTargetTeam >= s.teamCount) s.moveTargetTeam = 0;
       for (var k = 0; k < V.CONFIG.MAX_TEAMS; k++) {
         s.teams[k].name = draftNames[k].trim().slice(0, V.CONFIG.MAX_TEAM_NAME_LEN);
         s.teams[k].icon = draftIcons[k];
       }
-      V.setDefaultDiceMessage();
+      V.setDefaultStatusMessage();
       V.saveState();
       V.sfx.ok();
       V.closeTeamsModal();
       V.renderAll();
-      V.showToast(s.mode === 'solo' ? 'Modalità Senza Squadre attiva!' : 'Squadre e pedine salvate!');
+      V.showToast(s.mode === 'solo' ? 'Impostazioni salvate (Senza Squadre)!' : 'Squadre e obiettivo salvati!');
       return true;
     }
     return false;

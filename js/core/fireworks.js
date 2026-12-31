@@ -1,4 +1,4 @@
-/* Canvas pirotecnico DPR-aware con pausa automatica su scheda nascosta */
+/* Canvas pirotecnico DPR-aware con sottotitolo vincitore opzionale */
 (function (V) {
   'use strict';
 
@@ -107,9 +107,19 @@
     }
   };
 
-  V.triggerFinishCelebration = function () {
-    V.sfx.pop();
+  V.triggerFinishCelebration = function (subtitle) {
+    V.sfx.fanfare();
     V.startContinuousFireworks();
+    var subEl = document.getElementById('finish-subtitle');
+    if (subEl) {
+      if (subtitle) {
+        subEl.textContent = subtitle;
+        subEl.classList.remove('hidden');
+      } else {
+        subEl.textContent = '';
+        subEl.classList.add('hidden');
+      }
+    }
     var ov = document.getElementById('finish-overlay');
     if (ov) {
       ov.classList.remove('hidden');

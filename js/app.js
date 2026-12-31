@@ -1,4 +1,4 @@
-/* Bootstrap applicazione Veglione in Famiglia — Capodanno 2027 */
+/* Bootstrap applicazione Veglione in Famiglia — Ruota Trivial Capodanno 2027 */
 (function (V) {
   'use strict';
 
@@ -31,49 +31,35 @@
 
   function bindGlobalClicks() {
     document.addEventListener('click', function (e) {
-      /* Click sul backdrop chiude il modale */
       if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-backdrop-close')) {
         closeModalById(e.target.getAttribute('data-backdrop-close'));
         return;
       }
 
       var el = e.target && e.target.closest
-        ? e.target.closest('button, [data-tile], [data-lightbox], [data-pick-move], [data-set-turn]')
+        ? e.target.closest('button, #wheel-hub-btn, [data-wheel-slice], [data-open-category], [data-lightbox], [data-set-turn], [data-jolly-cat]')
         : null;
       if (!el) return;
 
-      /* Rilascia focus dai bottoni header/scoreboard per evitare doppio trigger con Spazio */
-      if (el.tagName === 'BUTTON' && el.id !== 'btn-roll' && typeof el.blur === 'function') {
-        if (el.closest('header') || el.closest('footer')) {
-          el.blur();
-        }
+      if (el.tagName === 'BUTTON' && el.id !== 'btn-spin' && typeof el.blur === 'function') {
+        if (el.closest('header') || el.closest('footer')) el.blur();
       }
 
-      if (el.id === 'btn-move-mode-header') {
-        V.state.moveMode = !V.state.moveMode;
-        if (V.state.moveMode) V.state.moveTargetTeam = V.state.currentTurn;
-        V.sfx.click();
-        V.renderMoveBar();
+      if (el.id === 'btn-spin' || el.id === 'wheel-hub-btn') { V.spinWheel(); return; }
+      if (el.hasAttribute('data-wheel-slice')) {
+        V.selectSliceManually(parseInt(el.getAttribute('data-wheel-slice'), 10));
         return;
       }
-      if (el.hasAttribute('data-pick-move')) {
-        V.state.moveTargetTeam = parseInt(el.getAttribute('data-pick-move'), 10);
+      if (el.hasAttribute('data-open-category')) {
         V.sfx.click();
-        V.renderMoveBar();
+        V.openCategoryChallenge(el.getAttribute('data-open-category'));
         return;
       }
-      if (el.hasAttribute('data-tile')) {
-        if (V.suppressNextTileClick) return;
-        var tid = parseInt(el.getAttribute('data-tile'), 10);
-        if (V.state.moveMode) {
-          V.movePawnTo(V.state.mode === 'solo' ? 'solo' : String(V.state.moveTargetTeam), tid);
-          return;
-        }
-        V.sfx.click();
-        V.openChallenge(tid);
+      if (el.hasAttribute('data-jolly-cat')) {
+        V.triggerSurpriseEffect(el.getAttribute('data-jolly-cat'));
         return;
       }
-      if (el.id === 'btn-roll') { V.rollDice(); return; }
+      if (el.id === 'ch-surprise-act') { V.triggerSurpriseEffect(); return; }
       if (el.id === 'finish-close') { V.closeFinishCelebration(); return; }
       if (el.id === 'btn-new-game') {
         V.sfx.click();
@@ -111,6 +97,7 @@
         V.state.teams[idx].score = Math.max(0, V.state.teams[idx].score + delta);
         V.saveState();
         if (delta > 0) V.sfx.ok(); else V.sfx.click();
+        V.renderTurnPanel();
         V.renderScoreboard();
         return;
       }
@@ -118,8 +105,8 @@
         var targetTurn = parseInt(el.getAttribute('data-set-turn'), 10);
         if (!isNaN(targetTurn) && targetTurn !== V.state.currentTurn) {
           V.state.currentTurn = targetTurn;
-          V.state.pendingTileId = null;
-          V.setDefaultDiceMessage();
+          V.state.selectedSliceId = null;
+          V.setDefaultStatusMessage();
           V.saveState();
           V.sfx.click();
           V.renderAll();
@@ -135,8 +122,8 @@
       if (el.id === 'ch-mark-ok') { V.markChallengeResult(true); return; }
       if (el.id === 'ch-mark-wrong') { V.markChallengeResult(false); return; }
       if (el.id === 'ch-replay') {
-        var activeTile = V.TILES[V.state.activeTileId];
-        var g = activeTile ? V.getGameHandler(activeTile.type) : null;
+        var cur = V.state.activeChallenge;
+        var g = cur ? V.getGameHandler(cur.type) : null;
         if (g && g.replay) g.replay();
         return;
       }
@@ -145,17 +132,19 @@
         return;
       }
       if (el.hasAttribute('data-lightbox')) {
-        V.openLightbox(el.getAttribute('data-lightbox'), el.getAttribute('data-lightbox-label') || '');
+        V.openLightbox(el.getAttribute('data-lightbox'), {
+          hideIdentity: el.getAttribute('data-lightbox-hide') === '1',
+          label: el.getAttribute('data-lightbox-label') || ''
+        });
         return;
       }
       if (el.id === 'lightbox-close') { V.closeLightbox(); return; }
 
       if (V.handleTeamsClick(el)) return;
 
-      /* Delega click ai mini-giochi */
-      var curTile = V.TILES[V.state.activeTileId];
-      if (curTile) {
-        var handler = V.getGameHandler(curTile.type);
+      var active = V.state.activeChallenge;
+      if (active) {
+        var handler = V.getGameHandler(active.type);
         if (handler && handler.onClick && handler.onClick(el)) return;
       }
     });
@@ -165,21 +154,20 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
-    var errs = V.validateBoardData ? V.validateBoardData() : [];
+    var errs = V.validateGameData ? V.validateGameData() : [];
     if (errs.length > 0 && window.console) {
-      console.error('Errori integrità tabellone:', errs);
+      console.error('Errori integrità dati:', errs);
     }
 
     V.loadState();
     hydrateStaticIcons();
     V.initPostcardFallbacks();
     V.initFireworks();
-    V.initBoardDragAndDrop();
     V.initKeyboard();
     bindGlobalClicks();
     V.updateAudioButton();
     V.updateFullscreenButton();
-    V.setDefaultDiceMessage();
+    V.setDefaultStatusMessage();
     V.initCountdown();
     V.renderAll();
   });

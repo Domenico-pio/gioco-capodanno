@@ -1,22 +1,21 @@
-/* Mini-Gioco: Corsa al Traguardo 2027 (click + Spazio, auto-complete + Rigioca) */
+/* Mini-Gioco: Corsa al Traguardo 2027 (click + Spazio, rigiocabile) */
 (function (V) {
   'use strict';
 
   function renderSceneSVG(steps) {
     var rx = 56 + Math.round((Math.min(12, steps) / 12) * 356);
     var running = steps < 12;
-    return '<svg viewBox="0 0 520 200" class="w-full max-w-2xl mx-auto rounded-2xl border-2 border-[#f5c869] shadow-2xl" xmlns="http://www.w3.org/2000/svg">'
-      + '<rect width="520" height="200" fill="#0b1230"/>'
+    return '<svg viewBox="0 0 520 195" class="w-full max-w-2xl mx-auto rounded-2xl border-2 border-[#f5c869] shadow-2xl" xmlns="http://www.w3.org/2000/svg">'
+      + '<rect width="520" height="195" fill="#0b1230"/>'
       + '<circle cx="430" cy="40" r="24" fill="#fef08a" opacity="0.92"/>'
       + '<circle cx="80" cy="30" r="2" fill="#fef08a"/><circle cx="180" cy="45" r="2.5" fill="#fff"/>'
-      + '<circle cx="290" cy="24" r="2" fill="#f5c869"/><circle cx="350" cy="52" r="2" fill="#fff"/>'
-      + '<path d="M0 135 Q130 68 260 125 T520 112 L520 200 L0 200 Z" fill="#1e2959"/>'
-      + '<rect x="0" y="142" width="520" height="58" fill="#15233f"/>'
-      + '<line x1="0" y1="168" x2="520" y2="168" stroke="#f5c869" stroke-width="3" stroke-dasharray="14 10"/>'
-      + '<line x1="452" y1="78" x2="452" y2="178" stroke="#ffffff" stroke-width="4"/>'
-      + '<rect x="452" y="78" width="44" height="26" fill="#f5c869" stroke="#ffffff" stroke-width="2"/>'
-      + '<text x="474" y="96" text-anchor="middle" fill="#070b1a" font-family="Segoe UI,sans-serif" font-weight="900" font-size="11">2027</text>'
-      + '<g transform="translate(' + rx + ',120)">'
+      + '<path d="M0 132 Q130 66 260 122 T520 110 L520 195 L0 195 Z" fill="#1e2959"/>'
+      + '<rect x="0" y="138" width="520" height="57" fill="#15233f"/>'
+      + '<line x1="0" y1="164" x2="520" y2="164" stroke="#f5c869" stroke-width="3" stroke-dasharray="14 10"/>'
+      + '<line x1="452" y1="74" x2="452" y2="174" stroke="#ffffff" stroke-width="4"/>'
+      + '<rect x="452" y="74" width="44" height="26" fill="#f5c869" stroke="#ffffff" stroke-width="2"/>'
+      + '<text x="474" y="92" text-anchor="middle" fill="#070b1a" font-family="Segoe UI,sans-serif" font-weight="900" font-size="11">2027</text>'
+      + '<g transform="translate(' + rx + ',116)">'
       + '<line x1="0" y1="22" x2="-12" y2="44" stroke="#fef08a" stroke-width="4" class="' + (running ? 'runner-leg-a' : '') + '"/>'
       + '<line x1="0" y1="22" x2="12" y2="44" stroke="#fef08a" stroke-width="4" class="' + (running ? 'runner-leg-b' : '') + '"/>'
       + '<rect x="-12" y="-2" width="24" height="28" rx="6" fill="#f5c869" stroke="#070b1a" stroke-width="2"/>'
@@ -33,9 +32,8 @@
 
   V.Games = V.Games || {};
   V.Games.minigame_race = {
-    init: function (tile) {
-      var done = V.state.tileStatus[tile.id] === 'ok';
-      V.state.raceSteps = done ? 12 : 0;
+    init: function () {
+      V.state.raceSteps = 0;
       V.state.raceReplay = false;
     },
     replay: function () {
@@ -46,11 +44,11 @@
     },
     step: function () {
       var s = V.state;
-      var tile = V.TILES[s.activeTileId];
-      if (!tile || tile.type !== 'minigame_race' || s.raceSteps >= 12) return;
+      var ch = s.activeChallenge;
+      if (!ch || ch.type !== 'minigame_race' || s.raceSteps >= 12) return;
       s.raceSteps += 1;
       if (s.raceSteps === 12) {
-        V.completeMinigameOnce(tile.id, 'Traguardo 2027 raggiunto!');
+        V.completeActiveMinigame('Traguardo 2027 raggiunto!');
       } else {
         V.sfx.click();
       }
@@ -70,10 +68,7 @@
         + '</button></div>';
     },
     onClick: function (el) {
-      if (el.id === 'btn-race-tap') {
-        this.step();
-        return true;
-      }
+      if (el.id === 'btn-race-tap') { this.step(); return true; }
       return false;
     },
     onKey: function (e) {

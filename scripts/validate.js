@@ -23,7 +23,7 @@ function checkSyntax(files) {
   console.log('[OK] Sintassi JS valida su ' + files.length + ' file.');
 }
 
-function checkDataIntegrity() {
+function checkDataAndAntiSpoiler() {
   const sandbox = {
     window: {},
     document: { addEventListener: () => {} },
@@ -36,7 +36,8 @@ function checkDataIntegrity() {
     'js/config.js',
     'js/icons.js',
     'js/data/postcards.js',
-    'js/data/tiles.js'
+    'js/data/wheel.js',
+    'js/data/challenge-pool.js'
   ];
   for (const rel of loadOrder) {
     const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -44,19 +45,28 @@ function checkDataIntegrity() {
   }
 
   const V = sandbox.Veglione;
-  const errs = V.validateBoardData();
+  const errs = V.validateGameData();
   if (errs.length > 0) {
-    throw new Error('Errori dati tabellone:\n- ' + errs.join('\n- '));
+    throw new Error('Errori dati / anti-spoiler:\n- ' + errs.join('\n- '));
   }
 
-  const postcardCount = Object.keys(V.POSTCARDS).length;
-  console.log('[OK] Tabellone valido: 28 caselle (0..27), ' + postcardCount + ' cartoline.');
+  let totalChallenges = 0;
+  const summary = [];
+  for (const cid of Object.keys(V.CHALLENGE_POOL)) {
+    const n = V.CHALLENGE_POOL[cid].length;
+    totalChallenges += n;
+    summary.push(cid + ':' + n);
+  }
+  console.log('[OK] Ruota 18 spicchi & Archivio valido (' + totalChallenges + ' sfide/eventi): ' + summary.join(', '));
+  console.log('[OK] Controllo anti-spoiler superato + curiosity presenti su tutte le ' + Object.keys(V.POSTCARDS).length + ' cartoline.');
+}
 
-  /* Controlla scelte esplicite dell'utente */
-  if (V.TILES[4].key !== 'foto_cb_prefettura') throw new Error('Casella #4 non punta a foto_cb_prefettura');
-  if (V.TILES[10].intruder !== 'Ponte Dom Luís I') throw new Error('Casella #10 non è Ponte Dom Luís I');
-  if (V.TILES[23].key !== 'torre_belem') throw new Error('Casella #23 non punta a torre_belem');
-  console.log('[OK] Contenuti confermati: #1 Monforte, #4 Piazza Prefettura, #10 Ponte Dom Luís I, #23 Torre de Belém.');
+function checkAssets() {
+  const cssPath = path.join(ROOT, 'css', 'tailwind.css');
+  if (!fs.existsSync(cssPath)) throw new Error('css/tailwind.css mancante!');
+  const css = fs.readFileSync(cssPath, 'utf8');
+  if (!css.includes('grid-cols-13')) throw new Error('grid-cols-13 mancante in css/tailwind.css!');
+  console.log('[OK] css/tailwind.css compilato (' + fs.statSync(cssPath).size + ' bytes) con grid-cols-13.');
 }
 
 function checkZeroExternalRuntime() {
@@ -79,9 +89,7 @@ function checkZeroExternalRuntime() {
   for (const file of targets) {
     const content = fs.readFileSync(file, 'utf8');
     for (const re of forbidden) {
-      if (re.test(content)) {
-        violations.push(path.relative(ROOT, file) + ' matcha ' + re);
-      }
+      if (re.test(content)) violations.push(path.relative(ROOT, file) + ' matcha ' + re);
     }
   }
   if (violations.length > 0) {
@@ -90,17 +98,9 @@ function checkZeroExternalRuntime() {
   console.log('[OK] Audit 100% offline superato: zero CDN, zero Google Fonts, zero fetch().');
 }
 
-function checkAssets() {
-  const cssPath = path.join(ROOT, 'css', 'tailwind.css');
-  if (!fs.existsSync(cssPath)) throw new Error('css/tailwind.css mancante!');
-  const css = fs.readFileSync(cssPath, 'utf8');
-  if (!css.includes('grid-cols-13')) throw new Error('grid-cols-13 non presente in css/tailwind.css!');
-  console.log('[OK] css/tailwind.css compilato (' + fs.statSync(cssPath).size + ' bytes) con grid-cols-13.');
-}
-
 const jsFiles = walk(path.join(ROOT, 'js')).filter((f) => f.endsWith('.js'));
 checkSyntax(jsFiles);
-checkDataIntegrity();
+checkDataAndAntiSpoiler();
 checkAssets();
 checkZeroExternalRuntime();
 console.log('TUTTI I CONTROLLI STATICI SUPERATI.');
