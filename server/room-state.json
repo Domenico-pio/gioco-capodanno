@@ -4,22 +4,57 @@
   "targetScore": 0,
   "currentTurn": 0,
   "soloPawn": "calice",
-  "soloScore": 4,
-  "roundsPlayed": 5,
-  "wheelAngle": 2132.7870598716318,
+  "soloScore": 28,
+  "roundsPlayed": 32,
+  "wheelAngle": 66827.4768707624,
   "bonusMultiplier": 1,
   "jollyChooseCategory": false,
   "usedPoolIds": {
-    "minigame": [
-      "mg_lentils",
-      "mg_race"
+    "quiz_porto": [
+      "qp_10",
+      "qp_11",
+      "qp_08",
+      "qp_05",
+      "qp_02",
+      "qp_09",
+      "qp_03",
+      "qp_01",
+      "qp_07"
+    ],
+    "surprise": [
+      "sp_double",
+      "sp_lightning",
+      "sp_extra"
+    ],
+    "intruder": [
+      "in_01",
+      "in_04",
+      "in_06",
+      "in_03"
     ],
     "quiz_molise": [
-      "qm_10",
-      "qm_03"
+      "qm_11",
+      "qm_02",
+      "qm_12",
+      "qm_09"
     ],
     "foto_storica": [
-      "fs_02"
+      "fs_02",
+      "fs_03",
+      "fs_01",
+      "fs_04"
+    ],
+    "minigame": [
+      "mg_race",
+      "mg_grapes"
+    ],
+    "hangman": [
+      "hm_02",
+      "hm_03",
+      "hm_01",
+      "hm_04",
+      "hm_05",
+      "hm_06"
     ]
   },
   "celebratedWinners": {},
